@@ -104,6 +104,10 @@
       background: rgba(0, 196, 204, 0.14) !important;
       box-shadow: inset 0 0 0 1.5px rgba(0, 196, 204, 0.85);
     }
+    .notes-drop-active {
+      background: rgba(245, 158, 11, 0.14) !important;
+      box-shadow: inset 0 0 0 1.5px rgba(245, 158, 11, 0.85);
+    }
     .cut-resize-handle {
       position: absolute;
       top: 0;
@@ -125,7 +129,8 @@
       transition: background 120ms ease, transform 120ms ease;
     }
     .cut-resize-handle:hover::after,
-    .program-cut-block.is-dragging .cut-resize-handle::after {
+    .program-cut-block.is-dragging .cut-resize-handle::after,
+    .note-timeline-block.is-dragging .cut-resize-handle::after {
       background: #ffffff;
       transform: scaleY(1.2);
     }
@@ -472,8 +477,8 @@
     </aside>
   </div>
 
-  <!-- PART 2: FULL-WIDTH CAPCUT / PREMIERE TIMELINE DOCK (Bottom 41%) -->
-  <section class="h-[42vh] min-h-[290px] mx-[4px] mb-[4px] bg-nle-panel rounded-md border border-nle-border flex flex-col overflow-hidden shrink-0">
+  <!-- PART 2: FULL-WIDTH CAPCUT / PREMIERE TIMELINE DOCK -->
+  <section class="h-[44vh] min-h-[320px] mx-[4px] mb-[4px] bg-nle-panel rounded-md border border-nle-border flex flex-col overflow-hidden shrink-0">
     <!-- CapCut Timeline Toolbar (34px) -->
     <div class="h-[34px] px-3 bg-[#1f1f1f] border-b border-nle-border flex items-center justify-between gap-2 shrink-0">
       <div class="flex items-center gap-1.5">
@@ -501,20 +506,25 @@
       </div>
     </div>
 
-    <!-- Draggable Camera Block Palette (CapCut-style) -->
+    <!-- Draggable Camera & Note Block Palette (CapCut-style) -->
     <div class="h-8 px-3 bg-[#181818] border-b border-nle-border flex items-center gap-2 overflow-x-auto shrink-0">
-      <span class="text-[10.5px] text-nle-muted font-medium shrink-0 flex items-center gap-1" title="Kéo khối màu bên cạnh thả vào dòng Kịch bản dựng bên dưới, hoặc bấm để thả nhanh tại mốc hiện tại">
+      <span class="text-[10.5px] text-nle-muted font-medium shrink-0 flex items-center gap-1" title="Kéo khối góc máy thả vào dòng CUT (hoặc bấm để chèn nhanh)">
         <i data-lucide="grip-vertical" class="w-3 h-3 text-nle-cyan"></i>
-        <span>Kéo khối vào kịch bản:</span>
+        <span>Góc máy:</span>
       </span>
       <div id="timelineBlockPalette" class="flex items-center gap-1.5 shrink-0"></div>
-      <span class="text-[10px] text-[#666] hidden xl:inline ml-auto shrink-0">Kéo thả vào dòng CUT · Kéo 2 mép trái/phải để chỉnh độ dài · Kéo giữa khối để dời vị trí</span>
+      <span class="text-[#383838] shrink-0">|</span>
+      <span class="text-[10.5px] text-amber-300/90 font-medium shrink-0 flex items-center gap-1" title="Kéo khối ghi chú hậu kỳ thả vào dòng SFX (hoặc bấm để chèn nhanh)">
+        <i data-lucide="sparkles" class="w-3 h-3 text-amber-400"></i>
+        <span>Ghi chú:</span>
+      </span>
+      <div id="timelineNotePalette" class="flex items-center gap-1 shrink-0"></div>
     </div>
 
     <!-- Full-Width Multi-Layer Tracks -->
-    <div class="flex-1 flex min-h-0 overflow-hidden">
+    <div class="flex-1 flex min-h-0 overflow-y-auto overflow-x-hidden">
       <!-- Premiere / CapCut Track Header Column -->
-      <div id="trackHeaders" class="w-[154px] shrink-0 bg-[#1a1a1a] border-r border-nle-border flex flex-col">
+      <div id="trackHeaders" class="w-[154px] shrink-0 bg-[#1a1a1a] border-r border-nle-border flex flex-col min-h-full h-max">
         <div class="h-7 px-3 border-b border-nle-border flex items-center text-[10px] font-mono text-nle-muted uppercase">TIMELINE</div>
         <div class="h-11 px-2.5 border-b border-nle-border flex items-center justify-between bg-nle-cyan/[0.07]">
           <div class="flex items-center gap-1.5 min-w-0">
@@ -522,16 +532,25 @@
             <span class="font-semibold text-nle-cyan truncate text-[11px]">Kịch bản dựng</span>
           </div>
         </div>
-        <div id="cameraHeaderRows" class="flex-1 flex flex-col overflow-hidden"></div>
+        <div class="h-10 px-2.5 border-b border-nle-border flex items-center justify-between gap-1 bg-amber-500/[0.07]">
+          <div class="flex items-center gap-1.5 min-w-0">
+            <span class="px-1 py-0.2 rounded-sm bg-amber-400 text-[#121212] font-mono text-[9px] font-bold">SFX</span>
+            <span class="font-semibold text-amber-300 truncate text-[11px]">Ghi chú hậu kỳ</span>
+          </div>
+          <button id="btnAddNoteAtPlayhead" type="button" class="px-1 py-0.2 rounded bg-amber-500/20 hover:bg-amber-500/40 text-amber-300 text-[11px] font-bold leading-none shrink-0" title="Thêm khối ghi chú tại vị trí playhead">+</button>
+        </div>
+        <div id="cameraHeaderRows" class="flex flex-col"></div>
       </div>
 
       <!-- Scrollable Tracks Canvas -->
-      <div id="timelineScroll" class="flex-1 timeline-scroll bg-[#141414]">
-        <div id="timelineCanvas" class="relative h-full">
+      <div id="timelineScroll" class="flex-1 timeline-scroll bg-[#141414] min-h-full h-max">
+        <div id="timelineCanvas" class="relative min-h-full">
           <!-- Draggable Ruler -->
           <div id="timeRuler" class="h-7 border-b border-nle-border bg-[#1a1a1a] relative cursor-ew-resize touch-none"></div>
           <!-- Program Cut Track -->
           <div id="programTrack" class="h-11 border-b border-nle-border bg-nle-cyan/[0.03] relative touch-none transition-colors"></div>
+          <!-- Post-Production Notes Track -->
+          <div id="notesTrack" class="h-10 border-b border-nle-border bg-amber-500/[0.03] relative touch-none transition-colors"></div>
           <!-- 5 Camera Video Layers -->
           <div id="cameraTrackRows" class="relative"></div>
           <!-- CapCut White Playhead -->
@@ -654,15 +673,20 @@
     const CAM_BY_ID = Object.fromEntries(CAMERAS.map(c => [c.id, c]));
 
     const NOTE_TAGS = [
-      { id: 'SFX', label: 'SFX', cls: 'bg-amber-500/25 text-amber-300 border-amber-500/50' },
-      { id: 'Slow-mo', label: 'Slow-mo', cls: 'bg-sky-500/25 text-sky-300 border-sky-500/50' },
-      { id: 'Tua nhanh', label: 'Tua nhanh', cls: 'bg-violet-500/25 text-violet-300 border-violet-500/50' },
-      { id: 'Zoom', label: 'Zoom', cls: 'bg-emerald-500/25 text-emerald-300 border-emerald-500/50' },
-      { id: 'Text/Meme', label: 'Text/Meme', cls: 'bg-pink-500/25 text-pink-300 border-pink-500/50' },
-      { id: 'B-roll', label: 'B-roll', cls: 'bg-orange-500/25 text-orange-300 border-orange-500/50' },
-      { id: 'BGM', label: 'BGM', cls: 'bg-indigo-500/25 text-indigo-300 border-indigo-500/50' },
-      { id: 'Cắt bỏ', label: 'Cắt bỏ', cls: 'bg-red-500/25 text-red-300 border-red-500/50' }
+      { id: 'SFX', label: 'SFX', cls: 'bg-amber-500/25 text-amber-300 border-amber-500/50', color: '#fcd34d', bg: 'rgba(245,158,11,0.28)', border: '#d97706' },
+      { id: 'Slow-mo', label: 'Slow-mo', cls: 'bg-sky-500/25 text-sky-300 border-sky-500/50', color: '#7dd3fc', bg: 'rgba(14,165,233,0.28)', border: '#0284c7' },
+      { id: 'Tua nhanh', label: 'Tua nhanh', cls: 'bg-violet-500/25 text-violet-300 border-violet-500/50', color: '#c4b5fd', bg: 'rgba(139,92,246,0.28)', border: '#7c3aed' },
+      { id: 'Zoom', label: 'Zoom', cls: 'bg-emerald-500/25 text-emerald-300 border-emerald-500/50', color: '#6ee7b7', bg: 'rgba(16,185,129,0.28)', border: '#059669' },
+      { id: 'Text/Meme', label: 'Text/Meme', cls: 'bg-pink-500/25 text-pink-300 border-pink-500/50', color: '#f9a8d4', bg: 'rgba(236,72,153,0.28)', border: '#db2777' },
+      { id: 'B-roll', label: 'B-roll', cls: 'bg-orange-500/25 text-orange-300 border-orange-500/50', color: '#fdba74', bg: 'rgba(249,115,22,0.28)', border: '#ea580c' },
+      { id: 'BGM', label: 'BGM', cls: 'bg-indigo-500/25 text-indigo-300 border-indigo-500/50', color: '#a5b4fc', bg: 'rgba(99,102,241,0.28)', border: '#4f46e5' },
+      { id: 'Cắt bỏ', label: 'Cắt bỏ', cls: 'bg-red-500/25 text-red-300 border-red-500/50', color: '#fca5a5', bg: 'rgba(239,68,68,0.28)', border: '#dc2626' }
     ];
+    const NOTE_TAG_BY_ID = Object.fromEntries(NOTE_TAGS.map(t => [t.id, t]));
+    function getNoteStyle(noteOrTagId) {
+      const tagId = typeof noteOrTagId === 'string' ? noteOrTagId : ((noteOrTagId && noteOrTagId.tags && noteOrTagId.tags[0]) || 'SFX');
+      return NOTE_TAG_BY_ID[tagId] || NOTE_TAGS[0];
+    }
 
     const state = {
       rawClips: PRELOADED_DATA.clips || [],
@@ -731,8 +755,11 @@
     const scriptHistory = [];
     let draggingCamId = null;
     let draggingClipDur = null;
+    let draggingNoteTag = null;
     let blockDrag = null;
+    let noteDrag = null;
     let suppressProgramClickUntil = 0;
+    let suppressNotesClickUntil = 0;
 
     function getDefaultBlockDuration() {
       const dur = Math.max(5, state.viewEnd - state.viewStart);
@@ -740,14 +767,30 @@
       return Math.max(5, Math.min(dur, Math.min(180, raw)));
     }
 
-    function snapTimelineTime(sec, ignoreCutId = null) {
+    function getDefaultNoteDuration() {
+      const dur = Math.max(3, state.viewEnd - state.viewStart);
+      const raw = Math.round(64 / Math.max(0.2, state.pxPerSec));
+      return Math.max(3, Math.min(dur, Math.min(90, raw)));
+    }
+
+    function getSceneNotes() {
+      return state.notes
+        .filter(n => n.sceneKey === state.activeSceneKey)
+        .sort((a, b) => a.start - b.start);
+    }
+
+    function snapTimelineTime(sec, ignoreId = null) {
       const dur = Math.max(1, state.viewEnd - state.viewStart);
       const clamped = Math.max(0, Math.min(dur, sec));
       const tol = 9 / Math.max(0.2, state.pxPerSec);
       const candidates = [0, dur, state.playhead];
       for (const c of getSceneCuts()) {
-        if (c.id === ignoreCutId) continue;
+        if (c.id === ignoreId) continue;
         candidates.push(c.start, c.end);
+      }
+      for (const n of getSceneNotes()) {
+        if (n.id === ignoreId) continue;
+        candidates.push(n.start, n.end);
       }
       let best = Math.round(clamped * 10) / 10;
       let bestDist = tol;
@@ -783,7 +826,7 @@
     }
 
     function pushScriptHistory() {
-      scriptHistory.push(JSON.stringify(state.scriptCuts));
+      scriptHistory.push(JSON.stringify({ scriptCuts: state.scriptCuts, notes: state.notes }));
       if (scriptHistory.length > 30) scriptHistory.shift();
       const btn = document.getElementById('btnUndoScript');
       if (btn) btn.disabled = scriptHistory.length === 0;
@@ -795,14 +838,21 @@
         return;
       }
       try {
-        state.scriptCuts = JSON.parse(scriptHistory.pop());
+        const snap = JSON.parse(scriptHistory.pop());
+        if (Array.isArray(snap)) {
+          state.scriptCuts = snap;
+        } else {
+          if (Array.isArray(snap.scriptCuts)) state.scriptCuts = snap.scriptCuts;
+          if (Array.isArray(snap.notes)) state.notes = snap.notes;
+        }
         saveLocal();
-        renderProgramTrack();
+        renderTimeline();
         renderScriptPanel();
+        renderNotesPanel();
         updateMonitorMetadataOnly();
         const btn = document.getElementById('btnUndoScript');
         if (btn) btn.disabled = scriptHistory.length === 0;
-        showToast('Đã hoàn tác kịch bản!');
+        showToast('Đã hoàn tác!');
       } catch (e) {}
     }
 
@@ -1925,7 +1975,7 @@
       ruler.innerHTML = ticksHtml;
 
       document.getElementById('cameraHeaderRows').innerHTML = CAMERAS.map((cam, idx) => `
-        <div data-cam-cut="${cam.id}" data-drag-cam="${cam.id}" draggable="true" class="h-9 px-2.5 border-b border-[#262626] flex items-center justify-between gap-1 cursor-grab active:cursor-grabbing hover:bg-nle-hover transition ${idx % 2 ? 'bg-white/[0.015]' : ''}" title="Kéo lên dòng Kịch bản dựng hoặc bấm để cắt sang ${escapeHtml(cam.short)}">
+        <div data-cam-cut="${cam.id}" data-drag-cam="${cam.id}" draggable="true" class="h-8 px-2.5 border-b border-[#262626] flex items-center justify-between gap-1 cursor-grab active:cursor-grabbing hover:bg-nle-hover transition ${idx % 2 ? 'bg-white/[0.015]' : ''}" title="Kéo lên dòng Kịch bản dựng hoặc bấm để cắt sang ${escapeHtml(cam.short)}">
           <div class="flex items-center gap-1.5 min-w-0">
             <span class="px-1 py-0.2 rounded-sm font-mono text-[9.5px] font-bold shrink-0" style="background:${cam.bg}; color:${cam.color};">${cam.track}</span>
             <span class="truncate text-[11px] font-medium text-[#d4d4d4]">${escapeHtml(cam.short)}</span>
@@ -1948,11 +1998,42 @@
               ${showLabel ? `<span class="text-[10px] font-mono font-semibold text-white drop-shadow truncate pointer-events-none">${escapeHtml(c.fn)}</span>` : ''}
             </div>`;
         }).join('');
-        return `<div data-track-cam="${cam.id}" class="timeline-track h-9 border-b border-[#232323] relative cursor-pointer hover:bg-white/[0.02] ${idx % 2 ? 'bg-white/[0.012]' : ''}">${blocksHtml}</div>`;
+        return `<div data-track-cam="${cam.id}" class="timeline-track h-8 border-b border-[#232323] relative cursor-pointer hover:bg-white/[0.02] ${idx % 2 ? 'bg-white/[0.012]' : ''}">${blocksHtml}</div>`;
       }).join('');
 
       renderProgramTrack();
+      renderNotesTrack();
       updatePlayheadPosition();
+    }
+
+    function renderNotesTrack() {
+      const track = document.getElementById('notesTrack');
+      if (!track) return;
+      const notes = getSceneNotes();
+      const ghostHtml = `<div id="notesDropGhost" class="hidden absolute top-1 bottom-1 rounded-[4px] border-2 border-dashed pointer-events-none z-20 flex items-center px-2 overflow-hidden"></div>`;
+      if (!notes.length) {
+        track.innerHTML = `${ghostHtml}<div class="h-full flex items-center px-3 text-[11px] text-[#7c7c82] italic pointer-events-none">Kéo khối ghi chú (SFX, Slow-mo, Zoom...) thả vào đây — kéo 2 mép để chỉnh độ dài, nhấp đúp để nhập nội dung</div>`;
+        return;
+      }
+      track.innerHTML = ghostHtml + notes.map(n => {
+        const st = getNoteStyle(n);
+        const left = n.start * state.pxPerSec;
+        const width = Math.max(22, (n.end - n.start) * state.pxPerSec);
+        const durSec = Math.max(0.1, n.end - n.start).toFixed(1);
+        const tagLabel = (n.tags && n.tags.length) ? n.tags.join('+') : 'SFX';
+        const fullText = n.text ? `[${tagLabel}] ${n.text}` : `[${tagLabel}]`;
+        const compact = width < 72;
+        return `
+          <div data-note-id="${n.id}" class="note-timeline-block group absolute top-1 bottom-1 rounded-[4px] flex items-center overflow-hidden cursor-grab active:cursor-grabbing shadow-sm border border-white/20 select-none"
+               style="left:${left}px; width:${width}px; background:${st.border}; color:#fff;" title="${escapeHtml(fullText)} · ${fmtTime(n.start)}–${fmtTime(n.end)} (${durSec}s) — Kéo để dời/chỉnh độ dài, nhấp đúp để sửa chữ">
+            <div data-note-resize-left="${n.id}" class="cut-resize-handle left-0" title="Kéo mép trái để chỉnh mốc bắt đầu"></div>
+            <div class="flex-1 min-w-0 px-2.5 flex items-center justify-between gap-1 pointer-events-none">
+              <span class="text-[10px] font-semibold truncate drop-shadow">${compact ? escapeHtml(tagLabel) : `${escapeHtml(fullText)} · ${durSec}s`}</span>
+              ${width >= 54 ? `<button data-del-note-track="${n.id}" type="button" class="pointer-events-auto opacity-70 hover:opacity-100 hover:bg-black/25 rounded px-1 text-white text-xs leading-none shrink-0" title="Xóa ghi chú">×</button>` : ''}
+            </div>
+            <div data-note-resize-right="${n.id}" class="cut-resize-handle right-0" title="Kéo mép phải để chỉnh mốc kết thúc"></div>
+          </div>`;
+      }).join('');
     }
 
     function renderProgramTrack() {
@@ -2055,8 +2136,19 @@
     function renderNoteTags() {
       document.getElementById('noteTagGroup').innerHTML = NOTE_TAGS.map(tg => {
         const active = state.selectedNoteTags.has(tg.id);
-        return `<button data-tag-id="${tg.id}" type="button" class="note-tag-btn px-2 py-0.5 rounded border text-[10px] font-semibold transition ${active ? tg.cls : 'bg-nle-bg border-nle-border text-nle-muted hover:text-white'}">${tg.label}</button>`;
+        return `<button data-tag-id="${tg.id}" data-drag-note-tag="${tg.id}" draggable="true" type="button" class="note-tag-btn px-2 py-0.5 rounded border text-[10px] font-semibold transition cursor-grab active:cursor-grabbing ${active ? tg.cls : 'bg-nle-bg border-nle-border text-nle-muted hover:text-white'}" title="Bấm để chọn hoặc kéo thả vào dòng SFX trên timeline">${tg.label}</button>`;
       }).join('');
+
+      const notePal = document.getElementById('timelineNotePalette');
+      if (notePal) {
+        notePal.innerHTML = NOTE_TAGS.map(tg => `
+          <button data-palette-note="${tg.id}" data-drag-note-tag="${tg.id}" draggable="true" type="button" class="px-2 py-0.5 rounded-[4px] border text-[10.5px] font-semibold inline-flex items-center gap-1 cursor-grab active:cursor-grabbing hover:brightness-125 transition shrink-0"
+                  style="background:${tg.bg}; border-color:${tg.border}; color:${tg.color};" title="Kéo thả xuống dòng SFX (hoặc bấm để chèn nhanh tại mốc hiện tại)">
+            <span class="w-1.5 h-1.5 rounded-full shrink-0" style="background:${tg.border};"></span>
+            <span>${tg.label}</span>
+          </button>
+        `).join('');
+      }
     }
 
     function renderNotesPanel() {
@@ -2064,21 +2156,26 @@
       document.getElementById('badgeNotes').textContent = state.notes.length;
       const box = document.getElementById('notesList');
       if (!sceneNotes.length) {
-        box.innerHTML = `<div class="p-5 text-center text-nle-muted">Chưa có ghi chú SFX / Slow-mo / Tua nhanh. Bấm <strong>+ Note</strong> ở tab Thoại hoặc thêm phía trên.</div>`;
+        box.innerHTML = `<div class="p-4 rounded bg-[#1e1e1e] border border-[#2c2c2c] text-nle-muted space-y-1 leading-relaxed"><div class="font-semibold text-white">Chưa có ghi chú hậu kỳ</div><div>Kéo khối <strong>SFX / Slow-mo / Zoom...</strong> từ thanh trên timeline thả vào dòng <strong>SFX</strong>, bấm <strong>+ Note</strong> trên thanh CC, hoặc thêm bằng form phía trên.</div></div>`;
         return;
       }
-      box.innerHTML = sceneNotes.map(n => `
-        <div data-jump-note="${n.start}" class="note-card p-2.5 rounded bg-[#1e1e1e] border border-[#2c2c2c] hover:border-amber-500/50 cursor-pointer transition">
-          <div class="flex items-center justify-between gap-2 mb-1">
-            <span class="font-mono text-[11px] text-amber-300 font-semibold">${fmtTime(n.start)} → ${fmtTime(n.end)}</span>
-            <button data-del-note="${n.id}" type="button" class="text-nle-muted hover:text-red-400 text-xs">Xóa</button>
+      box.innerHTML = sceneNotes.map(n => {
+        const st = getNoteStyle(n);
+        return `
+        <div data-jump-note="${n.start}" data-note-card-id="${n.id}" class="note-card p-2.5 rounded bg-[#1e1e1e] border border-[#2c2c2c] hover:border-amber-500/50 cursor-pointer transition space-y-1.5">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-mono text-[11px] font-semibold" style="color:${st.color};">${fmtTime(n.start)} → ${fmtTime(n.end)} <span class="text-nle-muted font-normal">(${Math.max(0.1, n.end - n.start).toFixed(1)}s)</span></span>
+            <button data-del-note="${n.id}" type="button" class="text-nle-muted hover:text-red-400 text-[11px] font-medium">Xóa</button>
           </div>
-          <div class="flex flex-wrap gap-1 mb-1">
-            ${n.tags.map(t => `<span class="px-1.5 py-0.5 rounded-sm bg-amber-500/15 border border-amber-500/30 text-amber-200 text-[10px] font-semibold">${escapeHtml(t)}</span>`).join('')}
+          <div class="flex flex-wrap gap-1">
+            ${(n.tags || ['SFX']).map(t => {
+              const ts = getNoteStyle(t);
+              return `<span class="px-1.5 py-0.5 rounded-sm border text-[10px] font-semibold" style="background:${ts.bg}; border-color:${ts.border}; color:${ts.color};">${escapeHtml(t)}</span>`;
+            }).join('')}
           </div>
-          <div class="text-[12px] text-[#e6e6e6] leading-snug">${escapeHtml(n.text)}</div>
-        </div>
-      `).join('');
+          <input data-edit-note-text="${n.id}" type="text" value="${escapeHtml(n.text || '')}" placeholder="Nhập nội dung ghi chú hậu kỳ..." class="w-full px-2 py-1 rounded bg-[#141414] border border-[#2a2a2a] text-[11.5px] text-[#e6e6e6] placeholder-[#666] focus:outline-none focus:border-amber-400" />
+        </div>`;
+      }).join('');
     }
 
     function renderQuickCutButtons() {
@@ -2775,12 +2872,204 @@
         else endTimelineScrub(programTrack, e);
       });
 
-      // HTML5 Drag & Drop: drag camera blocks from palette / sidebar / V1-V5 into programTrack
+      const notesTrack = document.getElementById('notesTrack');
+
+      const addDroppedNote = (tagId, rawStart, rawEnd) => {
+        const dur = Math.max(1, state.viewEnd - state.viewStart);
+        const s = Math.max(0, Math.min(dur - 0.5, Math.round(rawStart * 10) / 10));
+        const e = Math.max(s + 0.5, Math.min(dur, Math.round(rawEnd * 10) / 10));
+        pushScriptHistory();
+        const note = {
+          id: makeUid('note'),
+          sceneKey: state.activeSceneKey,
+          start: s,
+          end: e,
+          tags: [tagId || 'SFX'],
+          text: ''
+        };
+        state.notes.push(note);
+        saveLocal();
+        renderNotesPanel();
+        renderTimeline();
+        renderScriptPanel();
+        showToast(`Đã thêm khối [${note.tags[0]}] tại ${fmtTime(s)} — nhấp đúp để viết nội dung.`);
+      };
+
+      const startNoteDrag = (mode, noteId, e) => {
+        const n = state.notes.find(x => x.id === noteId);
+        const blk = notesTrack.querySelector(`[data-note-id="${CSS.escape(noteId)}"]`);
+        if (!n || !blk) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const initRect = notesTrack.getBoundingClientRect();
+        const grabOffsetSec = (e.clientX - initRect.left) / state.pxPerSec - n.start;
+        noteDrag = {
+          mode,
+          noteId,
+          origStart: n.start,
+          origEnd: n.end,
+          curStart: n.start,
+          curEnd: n.end,
+          grabOffsetSec,
+          startX: e.clientX,
+          moved: false,
+          pointerId: e.pointerId,
+          tagLabel: (n.tags && n.tags.length) ? n.tags.join('+') : 'SFX',
+          text: n.text || '',
+          blk
+        };
+        blk.classList.add('is-dragging', 'z-20', 'ring-2', 'ring-white', 'shadow-xl');
+        try { notesTrack.setPointerCapture(e.pointerId); } catch (err) {}
+      };
+
+      const updateNoteDrag = (e) => {
+        if (!noteDrag || e.pointerId !== noteDrag.pointerId) return;
+        const dx = e.clientX - noteDrag.startX;
+        if (!noteDrag.moved && Math.abs(dx) < 3) return;
+        noteDrag.moved = true;
+
+        const scroller = document.getElementById('timelineScroll');
+        const sRect = scroller.getBoundingClientRect();
+        if (e.clientX < sRect.left + 36) scroller.scrollLeft = Math.max(0, scroller.scrollLeft - 14);
+        else if (e.clientX > sRect.right - 36) scroller.scrollLeft += 14;
+
+        const dur = Math.max(1, state.viewEnd - state.viewStart);
+        const rect = notesTrack.getBoundingClientRect();
+        const pointerT = (e.clientX - rect.left) / state.pxPerSec;
+
+        let ns = noteDrag.origStart;
+        let ne = noteDrag.origEnd;
+        const minLen = 0.5;
+
+        if (noteDrag.mode === 'left') {
+          ns = snapTimelineTime(pointerT, noteDrag.noteId);
+          ns = Math.max(0, Math.min(ne - minLen, ns));
+        } else if (noteDrag.mode === 'right') {
+          ne = snapTimelineTime(pointerT, noteDrag.noteId);
+          ne = Math.min(dur, Math.max(ns + minLen, ne));
+        } else {
+          const span = noteDrag.origEnd - noteDrag.origStart;
+          const rawS = Math.max(0, Math.min(dur - span, pointerT - noteDrag.grabOffsetSec));
+          const snapS = snapTimelineTime(rawS, noteDrag.noteId);
+          const snapE = snapTimelineTime(rawS + span, noteDrag.noteId);
+          if (Math.abs(snapS - rawS) <= Math.abs(snapE - (rawS + span))) {
+            ns = Math.max(0, Math.min(dur - span, snapS));
+          } else {
+            ns = Math.max(0, Math.min(dur - span, snapE - span));
+          }
+          ne = ns + span;
+        }
+
+        noteDrag.curStart = ns;
+        noteDrag.curEnd = ne;
+        noteDrag.blk.style.left = `${ns * state.pxPerSec}px`;
+        noteDrag.blk.style.width = `${Math.max(16, (ne - ns) * state.pxPerSec)}px`;
+        const label = noteDrag.blk.querySelector('span');
+        if (label) {
+          const w = (ne - ns) * state.pxPerSec;
+          const fullText = noteDrag.text ? `[${noteDrag.tagLabel}] ${noteDrag.text}` : `[${noteDrag.tagLabel}]`;
+          label.textContent = w < 72 ? noteDrag.tagLabel : `${fullText} · ${(ne - ns).toFixed(1)}s`;
+        }
+        showDragTip(e.clientX, e.clientY, `[${noteDrag.tagLabel}] ${fmtTime(ns, true)} → ${fmtTime(ne, true)} (${(ne - ns).toFixed(1)}s)`);
+      };
+
+      const finishNoteDrag = (e) => {
+        if (!noteDrag || e.pointerId !== noteDrag.pointerId) return;
+        const d = noteDrag;
+        noteDrag = null;
+        try { notesTrack.releasePointerCapture(e.pointerId); } catch (err) {}
+        d.blk.classList.remove('is-dragging', 'z-20', 'ring-2', 'ring-white', 'shadow-xl');
+        hideDragTip();
+        if (d.moved && (Math.abs(d.curStart - d.origStart) >= 0.05 || Math.abs(d.curEnd - d.origEnd) >= 0.05)) {
+          suppressNotesClickUntil = performance.now() + 200;
+          const target = state.notes.find(x => x.id === d.noteId);
+          if (target) {
+            pushScriptHistory();
+            target.start = d.curStart;
+            target.end = d.curEnd;
+            saveLocal();
+            renderNotesPanel();
+            renderTimeline();
+            renderScriptPanel();
+            showToast(`[${d.tagLabel}]: ${fmtTime(d.curStart)} – ${fmtTime(d.curEnd)} (${(d.curEnd - d.curStart).toFixed(1)}s)`);
+          }
+        } else if (!d.moved) {
+          suppressNotesClickUntil = performance.now() + 200;
+          seekTo(d.origStart);
+        }
+      };
+
+      if (notesTrack) {
+        notesTrack.addEventListener('pointerdown', e => {
+          if (e.button !== 0 && e.pointerType === 'mouse') return;
+          if (e.target.closest('[data-del-note-track]')) return;
+          const leftH = e.target.closest('[data-note-resize-left]');
+          if (leftH) { startNoteDrag('left', leftH.dataset.noteResizeLeft, e); return; }
+          const rightH = e.target.closest('[data-note-resize-right]');
+          if (rightH) { startNoteDrag('right', rightH.dataset.noteResizeRight, e); return; }
+          const blk = e.target.closest('[data-note-id]');
+          if (blk) { startNoteDrag('move', blk.dataset.noteId, e); return; }
+          beginTimelineScrub(notesTrack, e);
+        });
+        notesTrack.addEventListener('pointermove', e => {
+          if (noteDrag) updateNoteDrag(e);
+          else moveTimelineScrub(e);
+        });
+        notesTrack.addEventListener('pointerup', e => {
+          if (noteDrag) finishNoteDrag(e);
+          else endTimelineScrub(notesTrack, e);
+        });
+        notesTrack.addEventListener('pointercancel', e => {
+          if (noteDrag) finishNoteDrag(e);
+          else endTimelineScrub(notesTrack, e);
+        });
+        notesTrack.addEventListener('click', e => {
+          const del = e.target.closest('[data-del-note-track]');
+          if (del) {
+            e.stopPropagation();
+            pushScriptHistory();
+            state.notes = state.notes.filter(n => n.id !== del.dataset.delNoteTrack);
+            saveLocal(); renderNotesPanel(); renderTimeline(); renderScriptPanel();
+            return;
+          }
+          if (performance.now() < suppressNotesClickUntil) return;
+          const blk = e.target.closest('[data-note-id]');
+          if (blk) {
+            const n = state.notes.find(x => x.id === blk.dataset.noteId);
+            if (n) seekTo(n.start);
+          }
+        });
+        notesTrack.addEventListener('dblclick', e => {
+          const blk = e.target.closest('[data-note-id]');
+          if (!blk) return;
+          const id = blk.dataset.noteId;
+          document.querySelector('[data-tab="notes"]').click();
+          setTimeout(() => {
+            const inp = document.querySelector(`[data-edit-note-text="${CSS.escape(id)}"]`);
+            if (inp) { inp.scrollIntoView({ block: 'center', behavior: 'smooth' }); inp.focus(); inp.select(); }
+          }, 40);
+        });
+      }
+
+      // HTML5 Drag & Drop: drag camera blocks into programTrack & note tags into notesTrack
       document.addEventListener('dragstart', e => {
+        const noteSrc = e.target.closest('[data-drag-note-tag]');
+        if (noteSrc) {
+          draggingNoteTag = noteSrc.dataset.dragNoteTag;
+          draggingCamId = null;
+          if (e.dataTransfer) {
+            e.dataTransfer.effectAllowed = 'copy';
+            try { e.dataTransfer.setData('text/vdb-note', draggingNoteTag); } catch (err) {}
+            try { e.dataTransfer.setData('text/plain', draggingNoteTag); } catch (err) {}
+          }
+          if (notesTrack) notesTrack.classList.add('notes-drop-active');
+          return;
+        }
         const src = e.target.closest('[data-drag-cam]');
         if (!src) return;
         draggingCamId = src.dataset.dragCam;
         draggingClipDur = src.dataset.dragDur ? Number(src.dataset.dragDur) : null;
+        draggingNoteTag = null;
         if (e.dataTransfer) {
           e.dataTransfer.effectAllowed = 'copy';
           try { e.dataTransfer.setData('text/vdb-cam', draggingCamId); } catch (err) {}
@@ -2792,9 +3081,13 @@
       document.addEventListener('dragend', () => {
         draggingCamId = null;
         draggingClipDur = null;
+        draggingNoteTag = null;
         programTrack.classList.remove('program-drop-active');
+        if (notesTrack) notesTrack.classList.remove('notes-drop-active');
         const ghost = document.getElementById('programDropGhost');
         if (ghost) ghost.classList.add('hidden');
+        const nGhost = document.getElementById('notesDropGhost');
+        if (nGhost) nGhost.classList.add('hidden');
         hideDragTip();
       });
 
@@ -2866,6 +3159,83 @@
           const s = Math.max(0, Math.min(dur - 0.5, state.playhead));
           const en = Math.min(dur, s + len);
           applyCameraCut(camId, s, en);
+        });
+      }
+
+      if (notesTrack) {
+        const computeNoteDropRange = (clientX) => {
+          const dur = Math.max(1, state.viewEnd - state.viewStart);
+          const rect = notesTrack.getBoundingClientRect();
+          const rawT = Math.max(0, Math.min(dur - 0.5, (clientX - rect.left) / state.pxPerSec));
+          const s = snapTimelineTime(rawT);
+          const en = Math.min(dur, Math.max(s + 0.5, s + getDefaultNoteDuration()));
+          return { s, en };
+        };
+        notesTrack.addEventListener('dragover', e => {
+          const tagId = draggingNoteTag || (e.dataTransfer && e.dataTransfer.getData('text/vdb-note'));
+          if (!tagId || !NOTE_TAG_BY_ID[tagId]) return;
+          e.preventDefault();
+          if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+          notesTrack.classList.add('notes-drop-active');
+
+          const scroller = document.getElementById('timelineScroll');
+          const sRect = scroller.getBoundingClientRect();
+          if (e.clientX < sRect.left + 36) scroller.scrollLeft = Math.max(0, scroller.scrollLeft - 14);
+          else if (e.clientX > sRect.right - 36) scroller.scrollLeft += 14;
+
+          const { s, en } = computeNoteDropRange(e.clientX);
+          const st = getNoteStyle(tagId);
+          const ghost = document.getElementById('notesDropGhost');
+          if (ghost) {
+            ghost.classList.remove('hidden');
+            ghost.style.left = `${s * state.pxPerSec}px`;
+            ghost.style.width = `${Math.max(24, (en - s) * state.pxPerSec)}px`;
+            ghost.style.background = `${st.border}88`;
+            ghost.style.borderColor = '#ffffff';
+            ghost.innerHTML = `<span class="text-[10px] font-semibold text-white truncate">+ [${escapeHtml(tagId)}] (${(en - s).toFixed(0)}s)</span>`;
+          }
+          showDragTip(e.clientX, e.clientY, `Thả [${tagId}]: ${fmtTime(s)} → ${fmtTime(en)} (${(en - s).toFixed(0)}s)`);
+        });
+        notesTrack.addEventListener('dragleave', e => {
+          if (notesTrack.contains(e.relatedTarget)) return;
+          const ghost = document.getElementById('notesDropGhost');
+          if (ghost) ghost.classList.add('hidden');
+          hideDragTip();
+        });
+        notesTrack.addEventListener('drop', e => {
+          const tagId = draggingNoteTag || (e.dataTransfer && (e.dataTransfer.getData('text/vdb-note') || e.dataTransfer.getData('text/plain')));
+          if (!tagId || !NOTE_TAG_BY_ID[tagId]) return;
+          e.preventDefault();
+          const { s, en } = computeNoteDropRange(e.clientX);
+          notesTrack.classList.remove('notes-drop-active');
+          const ghost = document.getElementById('notesDropGhost');
+          if (ghost) ghost.classList.add('hidden');
+          hideDragTip();
+          draggingNoteTag = null;
+          addDroppedNote(tagId, s, en);
+        });
+      }
+
+      const notePaletteEl = document.getElementById('timelineNotePalette');
+      if (notePaletteEl) {
+        notePaletteEl.addEventListener('click', e => {
+          const btn = e.target.closest('[data-palette-note]');
+          if (!btn) return;
+          const dur = Math.max(1, state.viewEnd - state.viewStart);
+          const s = Math.max(0, Math.min(dur - 0.5, state.playhead));
+          const en = Math.min(dur, s + getDefaultNoteDuration());
+          addDroppedNote(btn.dataset.paletteNote, s, en);
+        });
+      }
+
+      const btnAddNoteAtPlayhead = document.getElementById('btnAddNoteAtPlayhead');
+      if (btnAddNoteAtPlayhead) {
+        btnAddNoteAtPlayhead.addEventListener('click', () => {
+          const dur = Math.max(1, state.viewEnd - state.viewStart);
+          const s = Math.max(0, Math.min(dur - 0.5, state.playhead));
+          const en = Math.min(dur, s + getDefaultNoteDuration());
+          const firstTag = Array.from(state.selectedNoteTags)[0] || 'SFX';
+          addDroppedNote(firstTag, s, en);
         });
       }
 
@@ -3015,8 +3385,9 @@
         if (en <= s) en = s + 3;
         const text = document.getElementById('noteContentInput').value.trim();
         if (!text) { showToast('Vui lòng nhập nội dung ghi chú.'); return; }
+        pushScriptHistory();
         state.notes.push({
-          id: 'note_' + Date.now(),
+          id: makeUid('note'),
           sceneKey: state.activeSceneKey,
           start: s,
           end: en,
@@ -3028,16 +3399,30 @@
         showToast('Đã lưu ghi chú hậu kỳ!');
       });
 
-      document.getElementById('notesList').addEventListener('click', e => {
+      const notesListEl = document.getElementById('notesList');
+      notesListEl.addEventListener('click', e => {
+        if (e.target.closest('input')) return;
         const del = e.target.closest('[data-del-note]');
         if (del) {
           e.stopPropagation();
+          pushScriptHistory();
           state.notes = state.notes.filter(n => n.id !== del.dataset.delNote);
           saveLocal(); renderNotesPanel(); renderTimeline(); renderScriptPanel();
           return;
         }
         const card = e.target.closest('[data-jump-note]');
         if (card) seekTo(Number(card.dataset.jumpNote));
+      });
+      notesListEl.addEventListener('change', e => {
+        const inp = e.target.closest('[data-edit-note-text]');
+        if (!inp) return;
+        const target = state.notes.find(n => n.id === inp.dataset.editNoteText);
+        if (target) {
+          target.text = inp.value.trim();
+          saveLocal();
+          renderNotesTrack();
+          renderScriptPanel();
+        }
       });
 
       document.getElementById('quickCutButtons').addEventListener('click', e => {
