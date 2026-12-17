@@ -716,6 +716,8 @@
       players: [null, null, null, null, null],
       mountedVid: ['', '', '', '', ''],
       playerReady: [false, false, false, false, false],
+      durations: [0, 0, 0, 0, 0],
+      eofShown: ['', '', '', '', ''],
       availableRates: Array.from({ length: 5 }, () => [0.5, 0.75, 1, 1.25, 1.5, 2]),
       phase: 'IDLE', // 'IDLE' | 'BARRIER' | 'PLAYING' | 'STALL_WAIT'
       barrierTarget: 0,
@@ -1140,7 +1142,55 @@
       ytSync.players[slotIdx] = null;
       ytSync.mountedVid[slotIdx] = '';
       ytSync.playerReady[slotIdx] = false;
+      ytSync.durations[slotIdx] = 0;
+      ytSync.eofShown[slotIdx] = '';
       setDriftBadge(slotIdx, '');
+    }
+
+    function getSlotDuration(slotIdx) {
+      const p = ytSync.players[slotIdx];
+      if (p && ytSync.playerReady[slotIdx] && typeof p.getDuration === 'function') {
+        try {
+          const d = p.getDuration();
+          if (typeof d === 'number' && d > 10) ytSync.durations[slotIdx] = d;
+        } catch (e) {}
+      }
+      return ytSync.durations[slotIdx] || 0;
+    }
+
+    function isSlotBeyondDuration(slotIdx, targetGlobalSec) {
+      const d = getSlotDuration(slotIdx);
+      return d > 10 && targetGlobalSec >= d - 0.3;
+    }
+
+    function updateSlotEofOverlay(slotIdx, globalSec, clip = null) {
+      const ov = document.getElementById(`ytEofOverlay${slotIdx}`);
+      if (!ov) return;
+      if (state.playbackMode !== 'youtube_sync' || !isSlotBeyondDuration(slotIdx, globalSec)) {
+        if (ytSync.eofShown[slotIdx] !== '') {
+          ytSync.eofShown[slotIdx] = '';
+          ov.classList.add('hidden');
+        }
+        return;
+      }
+      const d = getSlotDuration(slotIdx);
+      const cam = CAM_BY_ID[state.slots[slotIdx]] || CAMERAS[0];
+      const clipKey = clip && clip.did ? clip.did : '';
+      const key = `${Math.floor(d)}:${clipKey}`;
+      if (ytSync.eofShown[slotIdx] === key) return;
+      ytSync.eofShown[slotIdx] = key;
+      ov.classList.remove('hidden');
+      ov.innerHTML = `
+        <div class="text-center px-3 max-w-[92%] space-y-1.5" onclick="event.stopPropagation()">
+          <div class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-500/20 border border-amber-500/40 text-amber-300 text-[10px] font-mono font-semibold">HẾT VIDEO · ${fmtTime(d)}</div>
+          <div class="text-[11px] font-semibold text-white leading-snug">${escapeHtml(cam.short)} trên YouTube chỉ dài ${fmtTime(d)}</div>
+          <div class="text-[10px] text-nle-muted leading-snug">Các máy khác vẫn chạy bình thường. Cần render/up lại bản đủ ${fmtTime(state.gaplessTotalSec)} rồi dán link mới vào Cài đặt.</div>
+          <div class="flex items-center justify-center gap-1.5 pt-0.5 flex-wrap">
+            ${clip && clip.did ? `<a href="https://drive.google.com/file/d/${encodeURIComponent(clip.did)}/view" target="_blank" rel="noopener" class="px-2 py-0.5 rounded bg-nle-cyan/20 hover:bg-nle-cyan/35 border border-nle-cyan/40 text-nle-cyan text-[10px] font-semibold transition">Mở ${escapeHtml(clip.fn)} (Drive)</a>` : ''}
+            <button type="button" onclick="document.getElementById('btnOpenDriveModal').click()" class="px-2 py-0.5 rounded bg-nle-surface hover:bg-nle-hover border border-nle-border text-[#d4d4d4] text-[10px] font-medium transition">Đổi link YT</button>
+          </div>
+        </div>`;
+      setDriftBadge(slotIdx, `HẾT ${fmtTime(d)}`, 'amber');
     }
 
     function destroyAllYouTubeSlots() {
@@ -1156,13 +1206,18 @@
       return list;
     }
 
-    function getMasterYouTubeSlot() {
-      const active = getActiveYouTubeSlots();
-      if (!active.length) return -1;
-      const mayToanSlot = active.find(i => state.slots[i] === 'may_toan');
+    function getSyncableYouTubeSlots(targetGlobalSec) {
+      return getActiveYouTubeSlots().filter(i => !isSlotBeyondDuration(i, targetGlobalSec));
+    }
+
+    function getMasterYouTubeSlot(targetGlobalSec = state.viewStart + state.playhead) {
+      const syncable = getSyncableYouTubeSlots(targetGlobalSec);
+      const pool = syncable.length ? syncable : getActiveYouTubeSlots();
+      if (!pool.length) return -1;
+      const mayToanSlot = pool.find(i => state.slots[i] === 'may_toan');
       if (mayToanSlot !== undefined) return mayToanSlot;
-      if (active.includes(1)) return 1;
-      return active[0];
+      if (pool.includes(1)) return 1;
+      return pool[0];
     }
 
     function pickNearestRate(rates, target) {
@@ -1202,6 +1257,7 @@
       vp.innerHTML = `
         <div class="yt-host"><div id="ytMount${slotIdx}"></div></div>
         <div class="vp-layer bg-transparent z-10 cursor-pointer" title="Bấm để cắt sang ${escapeHtml(CAM_BY_ID[camId].short)}"></div>
+        <div id="ytEofOverlay${slotIdx}" class="vp-layer hidden z-20 flex items-center justify-center" style="background:rgba(10,10,10,0.92);"></div>
       `;
 
       if (!ytSync.apiReady) {
@@ -1234,6 +1290,7 @@
         events: {
           onReady: (ev) => {
             ytSync.playerReady[slotIdx] = true;
+            getSlotDuration(slotIdx);
             disableYouTubeCaptions(ev.target);
             enforceYouTubeQuality(ev.target, slotIdx);
             try {
@@ -1243,14 +1300,20 @@
               else { ev.target.unMute(); ev.target.setVolume(100); }
               ev.target.setPlaybackRate(state.playbackSpeed);
             } catch (e) {}
-            const activeCount = getActiveYouTubeSlots().length;
+            const nowGlobal = state.viewStart + state.playhead;
+            const clip = getActiveClipAt(state.slots[slotIdx], nowGlobal);
+            if (isSlotBeyondDuration(slotIdx, nowGlobal)) {
+              try { ev.target.pauseVideo(); } catch (e) {}
+              updateSlotEofOverlay(slotIdx, nowGlobal, clip);
+              return;
+            }
+            const activeCount = getSyncableYouTubeSlots(nowGlobal).length;
             setDriftBadge(slotIdx, 'READY', 'cyan');
             if (activeCount >= 1 && ytSync.phase === 'IDLE') {
               setSyncPill(`Sẵn sàng ${activeCount} máy · ${getYouTubeQualityConfig().label}`, 'emerald');
             } else if (state.isPlaying && ytSync.phase === 'PLAYING' && slotIdx < state.viewCount) {
               try {
-                const targetT = state.viewStart + state.playhead;
-                ev.target.seekTo(targetT, true);
+                ev.target.seekTo(nowGlobal, true);
                 ev.target.setPlaybackRate(state.playbackSpeed);
                 if (state.slotMuted[slotIdx]) ev.target.mute();
                 else { ev.target.unMute(); ev.target.setVolume(100); }
@@ -1363,9 +1426,29 @@
       ytSync.seekIssuedAt = performance.now();
       ytSync.seekGraceUntil = ytSync.seekIssuedAt + 3000;
       ytSync.barrierReady = [false, false, false, false, false];
-      setSyncPill(`⚡ Đang đệm đồng bộ ${active.length} máy (0/${active.length})...`, 'amber');
 
+      const syncable = getSyncableYouTubeSlots(ytSync.barrierTarget);
       for (const i of active) {
+        if (!syncable.includes(i)) {
+          ytSync.barrierReady[i] = true;
+          try { ytSync.players[i].pauseVideo(); } catch (e) {}
+          updateSlotEofOverlay(i, ytSync.barrierTarget, getActiveClipAt(state.slots[i], ytSync.barrierTarget));
+        } else {
+          updateSlotEofOverlay(i, ytSync.barrierTarget);
+        }
+      }
+
+      if (!syncable.length) {
+        ytSync.phase = 'IDLE';
+        state.isPlaying = false;
+        setPlayButtonUI(false);
+        setSyncPill('Tất cả máy đã hết thời lượng video', 'amber');
+        return;
+      }
+
+      setSyncPill(`⚡ Đang đệm đồng bộ ${syncable.length} máy (0/${syncable.length})...`, 'amber');
+
+      for (const i of syncable) {
         const p = ytSync.players[i];
         setDriftBadge(i, 'Đệm...', 'amber');
         try {
@@ -1390,8 +1473,8 @@
 
     function releaseYouTubeBarrier() {
       clearTimeout(ytSync.barrierTimer);
-      const active = getActiveYouTubeSlots();
-      if (!state.isPlaying || !active.length) {
+      const syncable = getSyncableYouTubeSlots(ytSync.barrierTarget);
+      if (!state.isPlaying || !syncable.length) {
         ytSync.phase = 'IDLE';
         return;
       }
@@ -1400,8 +1483,8 @@
       ytSync.pendingSeekTarget = ytSync.barrierTarget;
       ytSync.seekGraceUntil = now + 1500;
 
-      // Thả chạy đồng thời tất cả các máy trong cùng 1 JS tick
-      for (const i of active) {
+      // Thả chạy đồng thời tất cả các máy còn thời lượng trong cùng 1 JS tick
+      for (const i of syncable) {
         const p = ytSync.players[i];
         try {
           const cur = p.getCurrentTime();
@@ -1417,17 +1500,31 @@
         } catch (e) {}
       }
 
-      setSyncPill(`● ĐỒNG BỘ ${active.length} MÁY`, 'emerald');
+      setSyncPill(`● ĐỒNG BỘ ${syncable.length} MÁY`, 'emerald');
       startYouTubeSyncLoop();
     }
 
     function onYouTubeStateChange(slotIdx, ytState) {
       if (state.playbackMode !== 'youtube_sync') return;
+      if (ytSync.players[slotIdx]) getSlotDuration(slotIdx);
       if ((ytState === 1 || ytState === 3) && ytSync.players[slotIdx]) {
         disableYouTubeCaptions(ytSync.players[slotIdx]);
         enforceYouTubeQuality(ytSync.players[slotIdx], slotIdx);
       }
-      const active = getActiveYouTubeSlots();
+      const refSec = ytSync.phase === 'BARRIER' ? ytSync.barrierTarget : (state.viewStart + state.playhead);
+      if (isSlotBeyondDuration(slotIdx, refSec)) {
+        if (ytState === 1) {
+          try { ytSync.players[slotIdx].pauseVideo(); } catch (e) {}
+        }
+        updateSlotEofOverlay(slotIdx, refSec, getActiveClipAt(state.slots[slotIdx], refSec));
+        if (ytSync.phase === 'BARRIER') {
+          ytSync.barrierReady[slotIdx] = true;
+          const rem = getSyncableYouTubeSlots(refSec);
+          if (rem.length && rem.every(i => ytSync.barrierReady[i])) releaseYouTubeBarrier();
+        }
+        return;
+      }
+      const active = getSyncableYouTubeSlots(refSec);
 
       // Đang ở pha BARRIER: máy nào vừa vào PLAYING (1) nghĩa là đã đệm xong frame -> tạm dừng chờ các máy kia!
       if (ytSync.phase === 'BARRIER' && ytState === 1) {
@@ -1515,9 +1612,18 @@
         for (const i of active) {
           if (i === masterIdx) continue;
           const p = ytSync.players[i];
+          if (isSlotBeyondDuration(i, masterT)) {
+            try {
+              if (p.getPlayerState() === 1) p.pauseVideo();
+            } catch (e) {}
+            updateSlotEofOverlay(i, masterT, getActiveClipAt(state.slots[i], masterT));
+            continue;
+          }
           try {
             const pState = p.getPlayerState();
-            if (pState === 2) {
+            if (pState === 2 || pState === 0) {
+              const sT = p.getCurrentTime();
+              if (Math.abs(sT - masterT) > 0.7) p.seekTo(masterT, true);
               p.playVideo();
               continue;
             }
@@ -1613,6 +1719,12 @@
       ytSync.seekGraceUntil = performance.now() + 1500;
       for (const i of getActiveYouTubeSlots()) {
         const p = ytSync.players[i];
+        if (isSlotBeyondDuration(i, t)) {
+          try { p.pauseVideo(); } catch (e) {}
+          updateSlotEofOverlay(i, t, getActiveClipAt(state.slots[i], t));
+          continue;
+        }
+        updateSlotEofOverlay(i, t);
         try {
           const st = typeof p.getPlayerState === 'function' ? p.getPlayerState() : -1;
           p.seekTo(t, true);
@@ -1914,6 +2026,9 @@
         } else {
           lbl.textContent = state.playbackMode === 'youtube_sync' ? 'Nền đen (máy này nghỉ quay)' : 'Trống tại mốc này';
           tm.textContent = '—';
+        }
+        if (state.playbackMode === 'youtube_sync') {
+          updateSlotEofOverlay(i, globalSec, clip);
         }
       }
       document.getElementById('tcCurrent').textContent = fmtTime(state.playhead, true);
