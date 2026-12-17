@@ -230,11 +230,19 @@
           </div>
         </div>
 
-        <!-- Live Caption Line -->
-        <div class="mt-2 px-2.5 py-1 rounded bg-[#161616] border border-[#262626] flex items-center gap-2">
-          <span class="text-[10px] font-mono uppercase text-nle-cyan font-semibold shrink-0">CC</span>
-          <span id="liveCaptionText" class="text-[12px] text-[#e6e6e6] truncate">Bấm Phát (Space) — hệ thống sẽ đệm sẵn cả 3 máy YouTube rồi chạy đồng bộ cùng lúc...</span>
+        <!-- Live Caption Line (multi-line, no ellipsis) -->
+        <div class="mt-2 px-3 py-1.5 rounded bg-[#161616] border border-[#262626] flex items-start justify-between gap-2.5 min-h-[36px] max-h-24 overflow-y-auto shrink-0">
+          <div class="flex items-start gap-2 min-w-0 flex-1">
+            <span class="text-[10px] font-mono uppercase text-nle-cyan font-semibold shrink-0 mt-0.5">CC</span>
+            <span id="liveCaptionText" class="text-[12.5px] text-[#e6e6e6] leading-snug whitespace-normal break-words">Bấm Phát (Space) — hệ thống sẽ đệm sẵn cả 3 máy YouTube rồi chạy đồng bộ cùng lúc.</span>
+          </div>
+          <button id="btnNoteFromCaption" type="button" class="hidden shrink-0 px-2 py-0.5 rounded bg-amber-500/20 hover:bg-amber-500/35 text-amber-300 text-[10.5px] font-semibold transition mt-0.5" title="Tạo ghi chú từ câu thoại đang phát">+ Note</button>
         </div>
+      </div>
+
+      <!-- Full-Width Quick Scrubber Bar -->
+      <div class="px-3 py-1 bg-[#1b1b1b] border-t border-nle-border flex items-center shrink-0">
+        <input id="playerScrubBar" type="range" min="0" max="6464" step="0.1" value="0" class="w-full h-1.5 accent-[#00c4cc] cursor-pointer" title="Kéo hoặc bấm để tua nhanh" />
       </div>
 
       <!-- CapCut / Premiere Player Transport Footer -->
@@ -287,11 +295,7 @@
     <aside class="w-full lg:w-[350px] xl:w-[390px] shrink-0 bg-nle-panel rounded-md border border-nle-border flex flex-col min-h-[260px] lg:min-h-0 overflow-hidden">
       <!-- CapCut Underline Tabs -->
       <div class="h-8 px-2 bg-[#1f1f1f] border-b border-nle-border flex items-center gap-1 shrink-0">
-        <button data-tab="transcript" type="button" class="right-tab flex-1 h-full text-[11.5px] font-semibold text-nle-cyan border-b-2 border-nle-cyan flex items-center justify-center gap-1.5 transition">
-          <span>Thoại</span>
-          <span id="badgeTranscript" class="px-1.5 py-0.2 rounded bg-nle-surface text-[10px] text-[#d4d4d4]">0</span>
-        </button>
-        <button data-tab="notes" type="button" class="right-tab flex-1 h-full text-[11.5px] font-medium text-nle-muted hover:text-white border-b-2 border-transparent flex items-center justify-center gap-1.5 transition">
+        <button data-tab="notes" type="button" class="right-tab flex-1 h-full text-[11.5px] font-semibold text-nle-cyan border-b-2 border-nle-cyan flex items-center justify-center gap-1.5 transition">
           <span>Note SFX</span>
           <span id="badgeNotes" class="px-1.5 py-0.2 rounded bg-nle-surface text-[10px] text-amber-300">0</span>
         </button>
@@ -299,10 +303,14 @@
           <span>Kịch bản</span>
           <span id="badgeScript" class="px-1.5 py-0.2 rounded bg-nle-surface text-[10px] text-emerald-300">0</span>
         </button>
+        <button data-tab="transcript" type="button" class="right-tab flex-1 h-full text-[11.5px] font-medium text-nle-muted hover:text-white border-b-2 border-transparent flex items-center justify-center gap-1.5 transition">
+          <span>Tìm thoại</span>
+          <span id="badgeTranscript" class="px-1.5 py-0.2 rounded bg-nle-surface text-[10px] text-[#d4d4d4]">0</span>
+        </button>
       </div>
 
       <!-- TAB 1: TRANSCRIPT -->
-      <div id="panelTranscript" class="right-panel flex-1 flex flex-col min-h-0">
+      <div id="panelTranscript" class="right-panel hidden flex-1 flex flex-col min-h-0">
         <div class="p-2 border-b border-nle-border flex items-center gap-1.5 bg-[#191919]">
           <div class="relative flex-1">
             <i data-lucide="search" class="w-3.5 h-3.5 text-nle-muted absolute left-2.5 top-1/2 -translate-y-1/2"></i>
@@ -317,7 +325,7 @@
       </div>
 
       <!-- TAB 2: DIRECTOR NOTES (SFX / SLOW-MO / SPEED) -->
-      <div id="panelNotes" class="right-panel hidden flex-1 flex flex-col min-h-0">
+      <div id="panelNotes" class="right-panel flex-1 flex flex-col min-h-0">
         <form id="noteForm" class="p-2.5 border-b border-nle-border bg-[#191919] space-y-2 shrink-0">
           <div class="grid grid-cols-2 gap-2">
             <div>
@@ -405,14 +413,16 @@
       <div id="timelineScroll" class="flex-1 timeline-scroll bg-[#141414]">
         <div id="timelineCanvas" class="relative h-full">
           <!-- Draggable Ruler -->
-          <div id="timeRuler" class="h-7 border-b border-nle-border bg-[#1a1a1a] relative cursor-ew-resize"></div>
+          <div id="timeRuler" class="h-7 border-b border-nle-border bg-[#1a1a1a] relative cursor-ew-resize touch-none"></div>
           <!-- Program Cut Track -->
-          <div id="programTrack" class="h-9 border-b border-nle-border bg-nle-cyan/[0.03] relative"></div>
+          <div id="programTrack" class="h-9 border-b border-nle-border bg-nle-cyan/[0.03] relative touch-none"></div>
           <!-- 5 Camera Video Layers -->
           <div id="cameraTrackRows" class="relative"></div>
           <!-- CapCut White Playhead -->
           <div id="playheadLine" class="absolute top-0 bottom-0 w-[1.5px] bg-white pointer-events-none z-30" style="left: 0px;">
-            <div class="w-2.5 h-3.5 -ml-[4.5px] bg-white rounded-b-sm shadow"></div>
+            <div id="playheadHandle" class="w-5 h-7 -ml-[9.5px] flex justify-center pointer-events-auto cursor-ew-resize touch-none" title="Kéo để tua">
+              <div class="w-3 h-4 bg-white rounded-b-sm shadow"></div>
+            </div>
           </div>
         </div>
       </div>
@@ -556,7 +566,7 @@
       scriptCuts: [],
       notes: [],
       selectedNoteTags: new Set(['SFX']),
-      activeRightTab: 'transcript',
+      activeRightTab: 'notes',
       playbackMode: 'youtube_sync',
       driveApiKey: 'AIzaSyC-J1Fexp_NrV4O4wk4bv1vyHcdLCBgkIQ',
       masterJsonFileId: '1-m--JfnOJaTqxY0L2sxgW7ady1WaEAj1',
@@ -581,6 +591,9 @@
       stallSlot: -1,
       stallDetectTimer: null,
       lastHardSeek: [0, 0, 0],
+      seekGraceUntil: 0,
+      pendingSeekTarget: 0,
+      seekIssuedAt: 0,
       syncInterval: null,
       rafId: null
     };
@@ -588,6 +601,9 @@
     let playTimer = null;
     let lastTick = 0;
     let isScrubbing = false;
+    let scrubPointerId = null;
+    let lastActiveTranscriptIdx = -2;
+    let currentActiveLine = null;
 
     function parseYouTubeId(input) {
       const s = String(input || '').trim();
@@ -813,6 +829,9 @@
       state.pxPerSec = sc.dur > 3600 ? 0.8 : (sc.dur > 600 ? 2.4 : 10);
       document.getElementById('zoomSlider').value = state.pxPerSec;
       document.getElementById('tcDuration').textContent = fmtTime(sc.dur, true);
+      const scrubBar = document.getElementById('playerScrubBar');
+      if (scrubBar) { scrubBar.max = Math.max(0.1, sc.dur); scrubBar.value = 0; }
+      lastActiveTranscriptIdx = -2;
       renderAll();
       if (state.playbackMode === 'youtube_sync') {
         seekAllYouTubePaused(state.viewStart);
@@ -931,6 +950,7 @@
       const startT = Math.floor(state.viewStart + state.playhead);
       const pv = {
         autoplay: 0,
+        cc_load_policy: 0,
         controls: 0,
         disablekb: 1,
         fs: 0,
@@ -950,6 +970,7 @@
         events: {
           onReady: (ev) => {
             ytSync.playerReady[slotIdx] = true;
+            disableYouTubeCaptions(ev.target);
             try {
               const rates = ev.target.getAvailablePlaybackRates();
               if (Array.isArray(rates) && rates.length) ytSync.availableRates[slotIdx] = rates;
@@ -963,6 +984,7 @@
               setSyncPill(`Sẵn sàng ${activeCount} máy YouTube`, 'emerald');
             }
           },
+          onApiChange: (ev) => disableYouTubeCaptions(ev.target),
           onStateChange: (ev) => onYouTubeStateChange(slotIdx, ev.data),
           onError: (ev) => {
             setDriftBadge(slotIdx, `ERR ${ev.data}`, 'amber');
@@ -970,6 +992,22 @@
           }
         }
       });
+    }
+
+    function disableYouTubeCaptions(player) {
+      if (!player) return;
+      try {
+        if (typeof player.unloadModule === 'function') {
+          player.unloadModule('captions');
+          player.unloadModule('cc');
+        }
+      } catch (e) {}
+      try {
+        if (typeof player.setOption === 'function') {
+          player.setOption('captions', 'track', {});
+          player.setOption('cc', 'track', {});
+        }
+      } catch (e) {}
     }
 
     function mountAllYouTubeSlots() {
@@ -995,6 +1033,9 @@
 
       ytSync.phase = 'BARRIER';
       ytSync.barrierTarget = Math.max(0, Math.min(state.gaplessTotalSec, targetGlobalSec));
+      ytSync.pendingSeekTarget = ytSync.barrierTarget;
+      ytSync.seekIssuedAt = performance.now();
+      ytSync.seekGraceUntil = ytSync.seekIssuedAt + 3000;
       ytSync.barrierReady = [false, false, false];
       setSyncPill(`⚡ Đang đệm đồng bộ ${active.length} máy (0/${active.length})...`, 'amber');
 
@@ -1013,12 +1054,12 @@
         } catch (e) {}
       }
 
-      // Failsafe: tối đa 2.5 giây nếu 1 máy mạng chậm sẽ tự thả chạy cùng lúc
+      // Failsafe: tối đa 1.6 giây nếu 1 máy mạng chậm sẽ tự thả chạy cùng lúc
       ytSync.barrierTimer = setTimeout(() => {
         if (ytSync.phase === 'BARRIER') {
           releaseYouTubeBarrier();
         }
-      }, 2500);
+      }, 1600);
     }
 
     function releaseYouTubeBarrier() {
@@ -1030,18 +1071,21 @@
       }
       ytSync.phase = 'PLAYING';
       const now = performance.now();
+      ytSync.pendingSeekTarget = ytSync.barrierTarget;
+      ytSync.seekGraceUntil = now + 1500;
 
       // Thả chạy đồng thời tất cả các máy trong cùng 1 JS tick
       for (const i of active) {
         const p = ytSync.players[i];
         try {
           const cur = p.getCurrentTime();
-          if (Math.abs(cur - ytSync.barrierTarget) > 0.22) {
+          if (Math.abs(cur - ytSync.barrierTarget) > 0.35) {
             p.seekTo(ytSync.barrierTarget, true);
           }
           p.setPlaybackRate(state.playbackSpeed);
           if (state.slotMuted[i]) p.mute();
           else { p.unMute(); p.setVolume(100); }
+          disableYouTubeCaptions(p);
           p.playVideo();
           ytSync.lastHardSeek[i] = now;
         } catch (e) {}
@@ -1053,10 +1097,22 @@
 
     function onYouTubeStateChange(slotIdx, ytState) {
       if (state.playbackMode !== 'youtube_sync') return;
+      if (ytState === 1 && ytSync.players[slotIdx]) {
+        disableYouTubeCaptions(ytSync.players[slotIdx]);
+      }
       const active = getActiveYouTubeSlots();
 
       // Đang ở pha BARRIER: máy nào vừa vào PLAYING (1) nghĩa là đã đệm xong frame -> tạm dừng chờ các máy kia!
       if (ytSync.phase === 'BARRIER' && ytState === 1) {
+        const p = ytSync.players[slotIdx];
+        try {
+          const cur = typeof p.getCurrentTime === 'function' ? p.getCurrentTime() : ytSync.barrierTarget;
+          // Bỏ qua sự kiện PLAYING cũ phát ra trước khi YouTube kịp nhảy tới barrierTarget
+          if (Math.abs(cur - ytSync.barrierTarget) > 1.5 && performance.now() - ytSync.seekIssuedAt < 1400) {
+            p.seekTo(ytSync.barrierTarget, true);
+            return;
+          }
+        } catch (e) {}
         ytSync.barrierReady[slotIdx] = true;
         const readyCount = active.filter(i => ytSync.barrierReady[i]).length;
         setDriftBadge(slotIdx, 'CHỜ', 'cyan');
@@ -1073,7 +1129,10 @@
       // Đang ở pha STALL_WAIT: máy bị lag vừa chạy lại (1) -> thả chạy đồng bộ lại!
       if (ytSync.phase === 'STALL_WAIT' && slotIdx === ytSync.stallSlot && ytState === 1) {
         const masterSlot = getMasterYouTubeSlot();
-        const resumeT = masterSlot >= 0 ? (ytSync.players[masterSlot].getCurrentTime() || (state.viewStart + state.playhead)) : (state.viewStart + state.playhead);
+        const inGrace = performance.now() < ytSync.seekGraceUntil;
+        const resumeT = inGrace
+          ? ytSync.pendingSeekTarget
+          : (masterSlot >= 0 ? (ytSync.players[masterSlot].getCurrentTime() || (state.viewStart + state.playhead)) : (state.viewStart + state.playhead));
         ytSync.stallSlot = -1;
         startYouTubeBarrierSync(resumeT);
         return;
@@ -1109,7 +1168,7 @@
 
       // 1) Đồng bộ lệch giữa các máy mỗi 350ms
       ytSync.syncInterval = setInterval(() => {
-        if (!state.isPlaying || ytSync.phase !== 'PLAYING') return;
+        if (!state.isPlaying || ytSync.phase !== 'PLAYING' || isScrubbing) return;
         const active = getActiveYouTubeSlots();
         const masterIdx = getMasterYouTubeSlot();
         if (masterIdx < 0) return;
@@ -1120,8 +1179,10 @@
           masterT = ytSync.players[masterIdx].getCurrentTime();
         } catch (e) { return; }
 
-        setDriftBadge(masterIdx, 'CLOCK', 'cyan');
         const now = performance.now();
+        if (now < ytSync.seekGraceUntil && Math.abs(masterT - ytSync.pendingSeekTarget) > 1.5) return;
+
+        setDriftBadge(masterIdx, 'CLOCK', 'cyan');
         const baseSpeed = state.playbackSpeed;
 
         for (const i of active) {
@@ -1164,23 +1225,30 @@
       // 2) Cập nhật playhead timeline mượt 60fps theo đồng hồ Master
       const rafStep = () => {
         if (!state.isPlaying || ytSync.phase !== 'PLAYING') return;
-        const masterIdx = getMasterYouTubeSlot();
-        if (masterIdx >= 0 && ytSync.players[masterIdx]) {
-          try {
-            const mT = ytSync.players[masterIdx].getCurrentTime();
-            if (typeof mT === 'number' && !isNaN(mT)) {
-              const rel = mT - state.viewStart;
-              const dur = state.viewEnd - state.viewStart;
-              if (rel >= dur) {
-                state.playhead = dur;
-                stopPlayback();
-                return;
+        if (!isScrubbing) {
+          const masterIdx = getMasterYouTubeSlot();
+          if (masterIdx >= 0 && ytSync.players[masterIdx]) {
+            try {
+              const mT = ytSync.players[masterIdx].getCurrentTime();
+              if (typeof mT === 'number' && !isNaN(mT)) {
+                const now = performance.now();
+                const waitingForSeek = now < ytSync.seekGraceUntil && Math.abs(mT - ytSync.pendingSeekTarget) > 1.5;
+                if (!waitingForSeek) {
+                  if (now < ytSync.seekGraceUntil) ytSync.seekGraceUntil = 0;
+                  const rel = mT - state.viewStart;
+                  const dur = state.viewEnd - state.viewStart;
+                  if (rel >= dur) {
+                    state.playhead = dur;
+                    stopPlayback();
+                    return;
+                  }
+                  state.playhead = Math.max(0, rel);
+                  updatePlayheadPosition();
+                  updateMonitorMetadataOnly();
+                }
               }
-              state.playhead = Math.max(0, rel);
-              updatePlayheadPosition();
-              updateMonitorMetadataOnly();
-            }
-          } catch (e) {}
+            } catch (e) {}
+          }
         }
         ytSync.rafId = requestAnimationFrame(rafStep);
       };
@@ -1210,7 +1278,12 @@
     }
 
     function seekAllYouTubePaused(targetGlobalSec) {
+      clearTimeout(ytSync.barrierTimer);
+      clearTimeout(ytSync.stallDetectTimer);
+      ytSync.phase = 'IDLE';
       const t = Math.max(0, Math.min(state.gaplessTotalSec, targetGlobalSec));
+      ytSync.pendingSeekTarget = t;
+      ytSync.seekGraceUntil = performance.now() + 1500;
       for (const i of getActiveYouTubeSlots()) {
         const p = ytSync.players[i];
         try {
@@ -1364,15 +1437,28 @@
     function updateMonitorMetadataOnly() {
       const globalSec = state.viewStart + state.playhead;
       const activeCut = getActiveCutAt(state.playhead);
-      const activeLine = state.transcript.find(t => globalSec >= t.s && globalSec <= t.e);
+      const activeIdx = state.transcript.findIndex(t => globalSec >= t.s && globalSec <= t.e);
+      const activeLine = activeIdx >= 0 ? state.transcript[activeIdx] : null;
+      currentActiveLine = activeLine;
 
       const capEl = document.getElementById('liveCaptionText');
+      const noteBtn = document.getElementById('btnNoteFromCaption');
       if (activeLine) {
         capEl.textContent = `[${activeLine.mc}] ${activeLine.t}`;
-        capEl.className = 'text-[12px] text-white font-medium truncate';
+        capEl.className = 'text-[12.5px] text-white font-medium leading-snug whitespace-normal break-words';
+        if (noteBtn) noteBtn.classList.remove('hidden');
       } else {
-        capEl.textContent = 'Không có lời thoại tại mốc này — bấm câu thoại bên phải hoặc kéo thanh thời gian để nhảy nhanh.';
-        capEl.className = 'text-[11.5px] text-nle-muted truncate';
+        capEl.textContent = 'Không có lời thoại tại mốc này — kéo thanh tua hoặc thước thời gian để nhảy nhanh.';
+        capEl.className = 'text-[12px] text-nle-muted leading-snug whitespace-normal break-words';
+        if (noteBtn) noteBtn.classList.add('hidden');
+      }
+
+      if (activeIdx !== lastActiveTranscriptIdx) {
+        lastActiveTranscriptIdx = activeIdx;
+        if (state.activeRightTab === 'transcript') {
+          const q = (document.getElementById('transcriptSearch')?.value || '').trim();
+          renderTranscriptPanel({ autoScroll: !q });
+        }
       }
 
       const cutInd = document.getElementById('activeCutIndicator');
@@ -1541,15 +1627,20 @@
     function updatePlayheadPosition() {
       const x = state.playhead * state.pxPerSec;
       document.getElementById('playheadLine').style.left = `${x}px`;
+      const scrubBar = document.getElementById('playerScrubBar');
+      if (scrubBar && !isScrubbing) {
+        scrubBar.value = state.playhead;
+      }
       const scroller = document.getElementById('timelineScroll');
-      if (state.isPlaying) {
+      if (state.isPlaying && !isScrubbing) {
         const viewRight = scroller.scrollLeft + scroller.clientWidth - 90;
         if (x > viewRight || x < scroller.scrollLeft) scroller.scrollLeft = Math.max(0, x - 140);
       }
     }
 
     // === RIGHT INSPECTOR ===
-    function renderTranscriptPanel() {
+    function renderTranscriptPanel(opts = {}) {
+      const autoScroll = !!(opts && opts.autoScroll);
       const q = document.getElementById('transcriptSearch').value.trim().toLowerCase();
       const searchAll = document.getElementById('chkSearchAll').checked;
       let list = searchAll || state.activeSceneKey === 'ALL'
@@ -1559,25 +1650,48 @@
       document.getElementById('badgeTranscript').textContent = list.length;
 
       const box = document.getElementById('transcriptList');
-      const capped = list.slice(0, 260);
+      const globalSec = state.viewStart + state.playhead;
+      let startIdx = 0;
+      let endIdx = Math.min(list.length, 260);
+      if (!q && list.length > 260) {
+        let curIdx = list.findIndex(t => globalSec >= t.s && globalSec <= t.e);
+        if (curIdx < 0) curIdx = list.findIndex(t => t.s >= globalSec);
+        if (curIdx < 0) curIdx = list.length - 1;
+        startIdx = Math.max(0, curIdx - 60);
+        endIdx = Math.min(list.length, startIdx + 260);
+        startIdx = Math.max(0, endIdx - 260);
+      }
+      const capped = list.slice(startIdx, endIdx);
       if (!capped.length) {
         box.innerHTML = `<div class="p-5 text-center text-nle-muted">Không có câu thoại khớp từ khóa.</div>`;
         return;
       }
-      const globalSec = state.viewStart + state.playhead;
-      box.innerHTML = capped.map(line => {
-        const isCurrent = globalSec >= line.s && globalSec <= line.e;
-        const relS = Math.max(0, line.s - state.viewStart);
-        const relE = Math.max(relS + 1, line.e - state.viewStart);
-        return `
-          <div data-seek-global="${line.s}" data-line-mc="${escapeHtml(line.mc)}" class="transcript-row p-2 rounded border transition cursor-pointer ${isCurrent ? 'bg-nle-cyan/15 border-nle-cyan/60' : 'bg-[#1e1e1e] border-[#2a2a2a] hover:border-[#444]'}">
-            <div class="flex items-center justify-between gap-2 mb-0.5">
-              <span class="font-mono text-[10px] ${isCurrent ? 'text-nle-cyan font-semibold' : 'text-nle-muted'}">${fmtTime(relS)} · ${escapeHtml(line.mc)}</span>
-              <button data-note-from="${relS.toFixed(1)}" data-note-to="${relE.toFixed(1)}" data-note-quote="${escapeHtml(line.t)}" type="button" class="btn-quick-note px-1.5 py-0.5 rounded bg-amber-500/20 hover:bg-amber-500/35 text-amber-300 text-[10px] font-semibold">+ Note</button>
-            </div>
-            <div class="text-[12.5px] text-[#ebebeb] leading-snug">${escapeHtml(line.t)}</div>
-          </div>`;
-      }).join('') + (list.length > 260 ? `<div class="p-2 text-center text-[11px] text-nle-muted">Hiển thị 260 / ${list.length} câu — nhập từ khóa để lọc nhanh.</div>` : '');
+      box.innerHTML =
+        (startIdx > 0 ? `<div class="p-1.5 text-center text-[10.5px] text-nle-muted">Đang hiển thị câu ${startIdx + 1}–${endIdx} / ${list.length}</div>` : '') +
+        capped.map(line => {
+          const isCurrent = globalSec >= line.s && globalSec <= line.e;
+          const relS = Math.max(0, line.s - state.viewStart);
+          const relE = Math.max(relS + 1, line.e - state.viewStart);
+          return `
+            <div data-seek-global="${line.s}" data-line-mc="${escapeHtml(line.mc)}" ${isCurrent ? 'data-active-line="1"' : ''} class="transcript-row p-2 rounded border transition cursor-pointer ${isCurrent ? 'bg-nle-cyan/15 border-nle-cyan/60' : 'bg-[#1e1e1e] border-[#2a2a2a] hover:border-[#444]'}">
+              <div class="flex items-center justify-between gap-2 mb-0.5">
+                <span class="font-mono text-[10px] ${isCurrent ? 'text-nle-cyan font-semibold' : 'text-nle-muted'}">${fmtTime(relS)} · ${escapeHtml(line.mc)}</span>
+                <button data-note-from="${relS.toFixed(1)}" data-note-to="${relE.toFixed(1)}" data-note-quote="${escapeHtml(line.t)}" type="button" class="btn-quick-note px-1.5 py-0.5 rounded bg-amber-500/20 hover:bg-amber-500/35 text-amber-300 text-[10px] font-semibold">+ Note</button>
+              </div>
+              <div class="text-[12.5px] text-[#ebebeb] leading-snug whitespace-normal break-words">${escapeHtml(line.t)}</div>
+            </div>`;
+        }).join('') +
+        (endIdx < list.length ? `<div class="p-2 text-center text-[11px] text-nle-muted">Hiển thị câu ${startIdx + 1}–${endIdx} / ${list.length} — tự cuộn theo video hoặc nhập từ khóa để lọc.</div>` : '');
+
+      if (autoScroll && !box.matches(':hover')) {
+        const activeEl = box.querySelector('[data-active-line="1"]');
+        if (activeEl) {
+          const boxRect = box.getBoundingClientRect();
+          const elRect = activeEl.getBoundingClientRect();
+          const targetTop = box.scrollTop + (elRect.top - boxRect.top) - box.clientHeight / 2 + activeEl.clientHeight / 2;
+          box.scrollTo({ top: Math.max(0, targetTop), behavior: 'smooth' });
+        }
+      }
     }
 
     function renderNoteTags() {
@@ -1635,7 +1749,7 @@
               <span class="px-1.5 py-0.5 rounded-sm text-[10px] font-semibold" style="background:${cam.bg}; color:${cam.color}; border:1px solid ${cam.border};">${escapeHtml(cam.label)}</span>
               <span class="font-mono text-[10px] text-nle-muted truncate">${clip ? escapeHtml(clip.fn) : 'Nền đen'}</span>
             </div>
-            ${lines ? `<div class="mt-1 text-[11px] text-[#bdbdbd] line-clamp-2 italic">“${escapeHtml(lines)}”</div>` : ''}
+            ${lines ? `<div class="mt-1 text-[11px] text-[#bdbdbd] italic leading-snug whitespace-normal break-words">“${escapeHtml(lines)}”</div>` : ''}
             ${relNotes.length ? `<div class="mt-1 text-[10px] text-amber-300">Note: ${escapeHtml(relNotes.map(n => `[${n.tags.join('+')}] ${n.text}`).join(' | '))}</div>` : ''}
           </div>`;
       }).join('');
@@ -1677,11 +1791,13 @@
         if (!state.isPlaying) return;
         const dt = ((now - lastTick) / 1000) * state.playbackSpeed;
         lastTick = now;
-        const dur = state.viewEnd - state.viewStart;
-        state.playhead += dt;
-        if (state.playhead >= dur) { state.playhead = dur; stopPlayback(); return; }
-        updateMonitors();
-        updatePlayheadPosition();
+        if (!isScrubbing) {
+          const dur = state.viewEnd - state.viewStart;
+          state.playhead += dt;
+          if (state.playhead >= dur) { state.playhead = dur; stopPlayback(); return; }
+          updateMonitors();
+          updatePlayheadPosition();
+        }
         playTimer = requestAnimationFrame(step);
       };
       playTimer = requestAnimationFrame(step);
@@ -1705,7 +1821,10 @@
       state.playhead = Math.max(0, Math.min(dur, relSec));
       updatePlayheadPosition();
       updateMonitorMetadataOnly();
-      renderTranscriptPanel();
+      if (state.activeRightTab === 'transcript') {
+        const q = (document.getElementById('transcriptSearch')?.value || '').trim();
+        renderTranscriptPanel({ autoScroll: !q });
+      }
 
       if (state.playbackMode === 'youtube_sync') {
         const gTarget = state.viewStart + state.playhead;
@@ -1954,20 +2073,86 @@
       });
 
       const ruler = document.getElementById('timeRuler');
+      const playheadHandle = document.getElementById('playheadHandle');
+      const programTrack = document.getElementById('programTrack');
       const seekFromEvent = (e) => {
         const rect = ruler.getBoundingClientRect();
         const rel = Math.max(0, Math.min(state.viewEnd - state.viewStart, (e.clientX - rect.left) / state.pxPerSec));
         state.playhead = rel;
+        const sb = document.getElementById('playerScrubBar');
+        if (sb) sb.value = rel;
         updatePlayheadPosition();
         updateMonitorMetadataOnly();
       };
-      ruler.addEventListener('pointerdown', e => { isScrubbing = true; seekFromEvent(e); });
-      window.addEventListener('pointermove', e => { if (isScrubbing) seekFromEvent(e); });
-      window.addEventListener('pointerup', () => {
-        if (!isScrubbing) return;
+      const beginTimelineScrub = (targetEl, e) => {
+        if (e.button !== 0 && e.pointerType === 'mouse') return;
+        e.preventDefault();
+        isScrubbing = true;
+        scrubPointerId = e.pointerId;
+        try { targetEl.setPointerCapture(e.pointerId); } catch (err) {}
+        seekFromEvent(e);
+      };
+      const moveTimelineScrub = (e) => {
+        if (!isScrubbing || (scrubPointerId !== null && e.pointerId !== scrubPointerId)) return;
+        seekFromEvent(e);
+      };
+      const endTimelineScrub = (targetEl, e) => {
+        if (!isScrubbing || (scrubPointerId !== null && e.pointerId !== scrubPointerId)) return;
         isScrubbing = false;
+        scrubPointerId = null;
+        try { targetEl.releasePointerCapture(e.pointerId); } catch (err) {}
         seekTo(state.playhead);
+      };
+      [ruler, playheadHandle].forEach(el => {
+        if (!el) return;
+        el.addEventListener('pointerdown', e => beginTimelineScrub(el, e));
+        el.addEventListener('pointermove', moveTimelineScrub);
+        el.addEventListener('pointerup', e => endTimelineScrub(el, e));
+        el.addEventListener('pointercancel', e => endTimelineScrub(el, e));
       });
+      programTrack.addEventListener('pointerdown', e => {
+        if (e.target.closest('[data-del-cut]') || e.target.closest('[data-cut-id]')) return;
+        beginTimelineScrub(programTrack, e);
+      });
+      programTrack.addEventListener('pointermove', moveTimelineScrub);
+      programTrack.addEventListener('pointerup', e => endTimelineScrub(programTrack, e));
+      programTrack.addEventListener('pointercancel', e => endTimelineScrub(programTrack, e));
+
+      const scrubBar = document.getElementById('playerScrubBar');
+      if (scrubBar) {
+        scrubBar.addEventListener('pointerdown', () => { isScrubbing = true; });
+        scrubBar.addEventListener('input', e => {
+          isScrubbing = true;
+          state.playhead = Number(e.target.value);
+          document.getElementById('playheadLine').style.left = `${state.playhead * state.pxPerSec}px`;
+          updateMonitorMetadataOnly();
+        });
+        const commitScrubBar = () => {
+          if (!isScrubbing) return;
+          isScrubbing = false;
+          const val = Number(scrubBar.value);
+          seekTo(val);
+          document.getElementById('timelineScroll').scrollLeft = Math.max(0, state.playhead * state.pxPerSec - 160);
+        };
+        scrubBar.addEventListener('change', commitScrubBar);
+        scrubBar.addEventListener('pointerup', commitScrubBar);
+        scrubBar.addEventListener('pointercancel', commitScrubBar);
+        scrubBar.addEventListener('blur', commitScrubBar);
+      }
+
+      const btnNoteFromCaption = document.getElementById('btnNoteFromCaption');
+      if (btnNoteFromCaption) {
+        btnNoteFromCaption.addEventListener('click', () => {
+          if (!currentActiveLine) return;
+          const relS = Math.max(0, currentActiveLine.s - state.viewStart);
+          const relE = Math.max(relS + 1, currentActiveLine.e - state.viewStart);
+          document.getElementById('noteStartInput').value = fmtTime(relS);
+          document.getElementById('noteEndInput').value = fmtTime(relE);
+          document.getElementById('noteContentInput').value = `Tại câu: "${currentActiveLine.t}" — `;
+          document.querySelector('[data-tab="notes"]').click();
+          document.getElementById('noteContentInput').focus();
+        });
+      }
 
       document.getElementById('cameraHeaderRows').addEventListener('click', e => {
         const row = e.target.closest('[data-cam-cut]');
@@ -2024,6 +2209,10 @@
           document.getElementById('panelTranscript').classList.toggle('hidden', tab !== 'transcript');
           document.getElementById('panelNotes').classList.toggle('hidden', tab !== 'notes');
           document.getElementById('panelScript').classList.toggle('hidden', tab !== 'script');
+          if (tab === 'transcript') {
+            const q = (document.getElementById('transcriptSearch')?.value || '').trim();
+            renderTranscriptPanel({ autoScroll: !q });
+          }
         });
       });
 
@@ -2174,7 +2363,8 @@
       document.getElementById('btnExportExcel').addEventListener('click', exportExcelWorkbook);
 
       window.addEventListener('keydown', e => {
-        if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
+        const ae = document.activeElement;
+        if (ae && (ae.tagName === 'TEXTAREA' || ae.tagName === 'SELECT' || (ae.tagName === 'INPUT' && ae.type !== 'range' && ae.type !== 'checkbox'))) return;
         if (e.code === 'Space') { e.preventDefault(); togglePlayback(); }
         else if (e.key === '1' && state.autoCutMode) applyCameraCut(state.slots[0], state.playhead);
         else if (e.key === '2' && state.autoCutMode) applyCameraCut(state.slots[1], state.playhead);
