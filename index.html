@@ -73,7 +73,6 @@
       background: #000000;
       overflow: hidden;
     }
-    .viewport-16-9 > .vp-layer,
     .viewport-16-9 > iframe,
     .viewport-16-9 > video,
     .viewport-16-9 > .yt-host {
@@ -83,6 +82,14 @@
       height: 100%;
       border: 0;
       background: #000000;
+    }
+    .viewport-16-9 > .vp-layer {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      border: 0;
+      background: transparent;
     }
     .viewport-16-9 > .yt-host iframe {
       width: 100% !important;
@@ -956,7 +963,11 @@
               setSyncPill(`Sẵn sàng ${activeCount} máy YouTube`, 'emerald');
             }
           },
-          onStateChange: (ev) => onYouTubeStateChange(slotIdx, ev.data)
+          onStateChange: (ev) => onYouTubeStateChange(slotIdx, ev.data),
+          onError: (ev) => {
+            setDriftBadge(slotIdx, `ERR ${ev.data}`, 'amber');
+            showToast(`YouTube lỗi mã ${ev.data} ở ${CAM_BY_ID[camId].short} (kiểm tra quyền Nhúng/Unlisted).`);
+          }
         }
       });
     }
@@ -972,7 +983,10 @@
     function startYouTubeBarrierSync(targetGlobalSec) {
       const active = getActiveYouTubeSlots();
       if (!active.length) {
+        state.isPlaying = false;
+        setPlayButtonUI(false);
         showToast('Đang tải trình phát YouTube, đợi 1–2 giây rồi bấm Phát lại nhé!');
+        ensureYouTubeApi();
         return;
       }
       clearTimeout(ytSync.barrierTimer);
@@ -991,17 +1005,20 @@
           if (state.slotMuted[i]) p.mute();
           else { p.unMute(); p.setVolume(100); }
           p.setPlaybackRate(state.playbackSpeed);
-          p.seekTo(ytSync.barrierTarget, true);
+          const cur = typeof p.getCurrentTime === 'function' ? p.getCurrentTime() : -1;
+          if (ytSync.barrierTarget > 0.3 || Math.abs(cur - ytSync.barrierTarget) > 0.5) {
+            p.seekTo(ytSync.barrierTarget, true);
+          }
           p.playVideo();
         } catch (e) {}
       }
 
-      // Failsafe: tối đa 3.5 giây nếu 1 máy mạng chậm sẽ tự thả chạy cùng lúc
+      // Failsafe: tối đa 2.5 giây nếu 1 máy mạng chậm sẽ tự thả chạy cùng lúc
       ytSync.barrierTimer = setTimeout(() => {
         if (ytSync.phase === 'BARRIER') {
           releaseYouTubeBarrier();
         }
-      }, 3500);
+      }, 2500);
     }
 
     function releaseYouTubeBarrier() {
@@ -1195,9 +1212,19 @@
     function seekAllYouTubePaused(targetGlobalSec) {
       const t = Math.max(0, Math.min(state.gaplessTotalSec, targetGlobalSec));
       for (const i of getActiveYouTubeSlots()) {
+        const p = ytSync.players[i];
         try {
-          ytSync.players[i].seekTo(t, true);
-          ytSync.players[i].pauseVideo();
+          const st = typeof p.getPlayerState === 'function' ? p.getPlayerState() : -1;
+          p.seekTo(t, true);
+          if (st === -1 || st === 5) {
+            setTimeout(() => {
+              if (!state.isPlaying && ytSync.players[i]) {
+                try { ytSync.players[i].pauseVideo(); } catch (e) {}
+              }
+            }, 250);
+          } else {
+            p.pauseVideo();
+          }
         } catch (e) {}
       }
     }
@@ -1624,15 +1651,20 @@
     }
 
     // === PLAYBACK CONTROL ===
+    function setPlayButtonUI(playing) {
+      const btn = document.getElementById('btnPlayPause');
+      if (!btn) return;
+      btn.innerHTML = `<i id="iconPlayPause" data-lucide="${playing ? 'pause' : 'play'}" class="w-3.5 h-3.5"></i><span id="labelPlayPause">${playing ? 'Dừng' : 'Phát'}</span>`;
+      if (window.lucide) lucide.createIcons();
+    }
+
     function togglePlayback() {
       if (state.isPlaying) {
         stopPlayback();
         return;
       }
       state.isPlaying = true;
-      document.getElementById('labelPlayPause').textContent = 'Dừng';
-      document.getElementById('iconPlayPause').setAttribute('data-lucide', 'pause');
-      lucide.createIcons();
+      setPlayButtonUI(true);
 
       if (state.playbackMode === 'youtube_sync') {
         startYouTubeBarrierSync(state.viewStart + state.playhead);
@@ -1659,9 +1691,7 @@
       state.isPlaying = false;
       if (playTimer) cancelAnimationFrame(playTimer);
       playTimer = null;
-      document.getElementById('labelPlayPause').textContent = 'Phát';
-      document.getElementById('iconPlayPause').setAttribute('data-lucide', 'play');
-      lucide.createIcons();
+      setPlayButtonUI(false);
 
       if (state.playbackMode === 'youtube_sync') {
         pauseAllYouTube();
