@@ -361,10 +361,12 @@
 
         <!-- Right Quality, Speed & Auto-Cut -->
         <div class="flex items-center gap-2">
-          <select id="qualitySelect" class="bg-nle-bg border border-nle-border rounded px-1.5 py-0.5 text-[11px] font-mono text-[#d4d4d4] focus:outline-none focus:border-nle-cyan cursor-pointer" title="Giới hạn độ phân giải YouTube (tối đa 360p) để tải nhanh & đồng bộ mượt hơn">
+          <select id="qualitySelect" class="bg-nle-bg border border-nle-border rounded px-1.5 py-0.5 text-[11px] font-mono text-[#d4d4d4] focus:outline-none focus:border-nle-cyan cursor-pointer" title="Giới hạn độ phân giải YouTube (tối đa 720p) để tải nhanh & đồng bộ mượt hơn">
             <option value="tiny">144p</option>
             <option value="small">240p</option>
             <option value="medium" selected>360p</option>
+            <option value="large">480p</option>
+            <option value="hd720">720p</option>
           </select>
 
           <select id="speedSelect" class="bg-nle-bg border border-nle-border rounded px-1.5 py-0.5 text-[11px] font-mono text-[#d4d4d4] focus:outline-none cursor-pointer">
@@ -733,13 +735,15 @@
       slotMuted: [true, false, true, true, true],
       localBlobMap: new Map(),
       stallLock: true,
-      ytQuality: 'medium' // 'tiny' (144p) | 'small' (240p) | 'medium' (360p max)
+      ytQuality: 'medium' // 'tiny' (144p) | 'small' (240p) | 'medium' (360p) | 'large' (480p) | 'hd720' (720p max)
     };
 
     const YT_QUALITIES = {
-      tiny:   { label: '144p', w: 256, h: 144, rank: 0 },
-      small:  { label: '240p', w: 426, h: 240, rank: 1 },
-      medium: { label: '360p', w: 640, h: 360, rank: 2 }
+      tiny:   { label: '144p', w: 256,  h: 144, rank: 0 },
+      small:  { label: '240p', w: 426,  h: 240, rank: 1 },
+      medium: { label: '360p', w: 640,  h: 360, rank: 2 },
+      large:  { label: '480p', w: 854,  h: 480, rank: 3 },
+      hd720:  { label: '720p', w: 1280, h: 720, rank: 4 }
     };
     const YT_QUALITY_RANK = { tiny: 0, small: 1, medium: 2, large: 3, hd720: 4, hd1080: 5, hd1440: 6, hd2160: 7, highres: 8 };
     function getYouTubeQualityConfig() {
@@ -1375,7 +1379,7 @@
       if (state.playbackMode === 'youtube_sync' && !state.isPlaying && activeCount) {
         setSyncPill(`Sẵn sàng ${activeCount} máy · ${qCfg.label}`, 'emerald');
       }
-      showToast(`Đã đặt độ phân giải ${qCfg.label} (tối đa 360p) — áp dụng từ đoạn nạp tiếp theo hoặc khi tua.`);
+      showToast(`Đã đặt độ phân giải ${qCfg.label} (tối đa 720p) — áp dụng từ đoạn nạp tiếp theo hoặc khi tua.`);
     }
 
     function disableYouTubeCaptions(player) {
