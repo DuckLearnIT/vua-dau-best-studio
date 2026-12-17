@@ -631,11 +631,12 @@
 
     const DEFAULT_YT_IDS = {
       may_toan: 'LMBAW8kg2Oo',
-      may_tien: 'oK9cBmndLYw',
+      may_tien: 'j3o5ddIQ2tY',
       may_son:  '83RZ8ASDYh0',
       pocket_3: 'SIIteTp5170',
       zve10:    'fvagUnYDfLM'
     };
+    const DEPRECATED_YT_IDS = new Set(['oK9cBmndLYw']);
 
     const CAMERAS = [
       { id: 'may_toan', track: 'V1', label: 'Máy toàn (Góc giữa)', short: 'Máy toàn', color: '#38bdf8', bg: 'rgba(45,140,235,0.28)', border: '#2d8ceb' },
@@ -1036,7 +1037,8 @@
         if (parsed.ytVideoIds && typeof parsed.ytVideoIds === 'object') {
           const merged = { ...DEFAULT_YT_IDS };
           for (const [k, v] of Object.entries(parsed.ytVideoIds)) {
-            if (typeof v === 'string' && v.trim()) merged[k] = v.trim();
+            const clean = typeof v === 'string' ? v.trim() : '';
+            if (clean && !DEPRECATED_YT_IDS.has(clean)) merged[k] = clean;
           }
           state.ytVideoIds = merged;
         }
