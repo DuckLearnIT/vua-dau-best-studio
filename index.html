@@ -147,69 +147,35 @@
 </head>
 <body class="h-screen flex flex-col bg-nle-bg text-[#e6e6e6] text-xs select-none overflow-hidden">
 
-  <!-- CAPCUT / PREMIERE TOP MENU BAR (42px) -->
-  <header class="h-[42px] px-3 bg-nle-panel border-b border-nle-border flex items-center justify-between gap-2 shrink-0">
-    <!-- Left: Brand + Scene Selector -->
-    <div class="flex items-center gap-2.5 min-w-0">
-      <div class="flex items-center gap-1.5 shrink-0">
-        <div class="w-6 h-6 rounded bg-nle-cyan/15 border border-nle-cyan/40 flex items-center justify-center text-nle-cyan">
-          <i data-lucide="scissors" class="w-3.5 h-3.5"></i>
-        </div>
-        <span class="font-semibold text-[13px] text-white tracking-tight">Vua Đầu Best</span>
-      </div>
-
-      <span class="text-[#3a3a3a]">|</span>
-
-      <div class="flex items-center gap-1.5 bg-nle-bg border border-nle-border rounded px-2 py-1">
-        <select id="sceneSelect" class="bg-transparent text-[#e6e6e6] text-[11.5px] font-medium focus:outline-none cursor-pointer max-w-[190px] sm:max-w-[270px]"></select>
-      </div>
-
-      <div id="syncBadgeText" class="hidden xl:flex items-center gap-1.5 text-[11px] text-nle-muted">
-        <span id="driveStatusDot" class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
-        <span>YouTube Sync · 107.7 phút</span>
-      </div>
-    </div>
-
-    <!-- Center: Playback Mode Pill -->
-    <div class="hidden lg:flex items-center bg-nle-bg border border-nle-border rounded p-0.5 text-[11px]" title="Chọn nguồn phát 3 màn hình">
-      <button data-quick-mode="youtube_sync" type="button" class="quick-mode-btn px-2.5 py-0.5 rounded font-medium transition">YouTube Sync</button>
-      <button data-quick-mode="local_files" type="button" class="quick-mode-btn px-2.5 py-0.5 rounded font-medium transition" title="Chọn thư mục video trên máy tính">File máy tính</button>
-      <button data-quick-mode="drive_embed" type="button" class="quick-mode-btn px-2.5 py-0.5 rounded font-medium transition">Drive Embed</button>
-      <button data-quick-mode="offline" type="button" class="quick-mode-btn px-2.5 py-0.5 rounded font-medium transition">NLE Nhẹ</button>
-    </div>
-    <input id="localFolderInput" type="file" webkitdirectory multiple accept="video/*" class="hidden" />
-
-    <!-- Right: Settings + CapCut Cyan Export -->
-    <div class="flex items-center gap-1.5 shrink-0">
-      <button id="btnOpenDriveModal" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-nle-surface hover:bg-nle-hover border border-nle-border text-[#d4d4d4] transition text-[11.5px] font-medium">
-        <i data-lucide="youtube" class="w-3.5 h-3.5 text-red-400"></i>
-        <span class="hidden sm:inline">Link YouTube &amp; Drive</span>
-      </button>
-
-      <button id="btnExportExcel" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-1 rounded bg-nle-cyan hover:bg-[#00d8e0] text-[#0d1414] transition text-[11.5px] font-bold">
-        <i data-lucide="download" class="w-3.5 h-3.5"></i>
-        <span>Xuất Excel</span>
-      </button>
-    </div>
-  </header>
+  <input id="localFolderInput" type="file" webkitdirectory multiple accept="video/*" class="hidden" />
 
   <!-- UPPER DOCKED WORKSPACE (Player Bank Left + Inspector Right) -->
   <div class="flex-1 flex flex-col lg:flex-row gap-[4px] p-[4px] min-h-0 overflow-hidden bg-nle-bg">
 
-    <!-- PART 1: 3-CAMERA PLAYER DOCK (CapCut / Premiere Monitor Style) -->
+    <!-- PART 1: MULTI-CAMERA PLAYER DOCK (CapCut / Premiere Monitor Style) -->
     <section class="flex-1 flex flex-col min-w-0 min-h-0 bg-nle-panel rounded-md border border-nle-border overflow-hidden">
-      <!-- Panel Tab Bar -->
-      <div class="h-8 px-3 border-b border-nle-border flex items-center justify-between gap-2 bg-[#1f1f1f] shrink-0">
-        <div class="flex items-center gap-2 min-w-0">
-          <span id="playerDockTitle" class="text-[11.5px] font-semibold text-white border-b-2 border-nle-cyan py-1.5 shrink-0">Player · 3 Góc Máy</span>
+      <!-- Compact Unified Player Bar (32px) -->
+      <div class="h-8 px-2.5 border-b border-nle-border flex items-center justify-between gap-2 bg-[#1f1f1f] shrink-0">
+        <div class="flex items-center gap-1.5 min-w-0">
           <div class="inline-flex items-center rounded bg-nle-bg border border-nle-border p-0.5 shrink-0" title="Chuyển bố cục xem 3 máy hoặc 5 máy cùng lúc">
             <button id="btnView3" type="button" data-view-count="3" class="view-count-btn px-2 py-0.5 rounded-[3px] text-[10.5px] font-semibold bg-nle-cyan text-[#0a1414] transition">3 máy</button>
             <button id="btnView5" type="button" data-view-count="5" class="view-count-btn px-2 py-0.5 rounded-[3px] text-[10.5px] font-medium text-nle-muted hover:text-white transition">5 máy</button>
           </div>
-          <span id="activeCutIndicator" class="text-[11px] text-nle-muted truncate">Chưa chọn góc cắt</span>
-          <span id="ytSyncPill" class="hidden px-2 py-0.5 rounded-full text-[10.5px] font-mono font-semibold bg-nle-cyan/15 text-nle-cyan border border-nle-cyan/40 shrink-0"></span>
+          <select id="sceneSelect" class="bg-nle-bg border border-nle-border rounded px-1.5 py-0.5 text-[#e6e6e6] text-[11px] font-medium focus:outline-none focus:border-nle-cyan cursor-pointer max-w-[160px] sm:max-w-[230px] truncate" title="Chọn cảnh"></select>
+          <span id="activeCutIndicator" class="text-[11px] text-nle-muted truncate hidden sm:inline">Chưa chọn góc cắt</span>
+          <span id="ytSyncPill" class="hidden px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-nle-cyan/15 text-nle-cyan border border-nle-cyan/40 shrink-0"></span>
         </div>
-        <div id="playerShortcutHint" class="text-[11px] text-nle-muted hidden sm:block shrink-0">Bấm màn hình hoặc phím <span class="text-white font-mono">1 2 3</span> để cắt góc · <span class="text-white font-mono">R</span> đồng bộ lại</div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <div id="playerShortcutHint" class="text-[10.5px] text-nle-muted hidden 2xl:block shrink-0 mr-1">Phím <span class="text-white font-mono">1 2 3</span> cắt · <span class="text-white font-mono">R</span> đồng bộ</div>
+          <button id="btnOpenDriveModal" type="button" class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-nle-surface hover:bg-nle-hover border border-nle-border text-[#d4d4d4] transition text-[11px] font-medium" title="Cài đặt Link YouTube, nguồn phát &amp; Google Drive">
+            <i data-lucide="settings" class="w-3 h-3 text-nle-muted"></i>
+            <span class="hidden md:inline">Cài đặt</span>
+          </button>
+          <button id="btnExportExcel" type="button" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded bg-nle-cyan hover:bg-[#00d8e0] text-[#0d1414] transition text-[11px] font-bold">
+            <i data-lucide="download" class="w-3 h-3"></i>
+            <span>Xuất Excel</span>
+          </button>
+        </div>
       </div>
 
       <!-- Multi-Camera Black Cinema Well -->
