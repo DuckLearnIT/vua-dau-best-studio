@@ -295,13 +295,13 @@
     <aside class="w-full lg:w-[350px] xl:w-[390px] shrink-0 bg-nle-panel rounded-md border border-nle-border flex flex-col min-h-[260px] lg:min-h-0 overflow-hidden">
       <!-- CapCut Underline Tabs -->
       <div class="h-8 px-2 bg-[#1f1f1f] border-b border-nle-border flex items-center gap-1 shrink-0">
-        <button data-tab="notes" type="button" class="right-tab flex-1 h-full text-[11.5px] font-semibold text-nle-cyan border-b-2 border-nle-cyan flex items-center justify-center gap-1.5 transition">
-          <span>Note SFX</span>
-          <span id="badgeNotes" class="px-1.5 py-0.2 rounded bg-nle-surface text-[10px] text-amber-300">0</span>
-        </button>
-        <button data-tab="script" type="button" class="right-tab flex-1 h-full text-[11.5px] font-medium text-nle-muted hover:text-white border-b-2 border-transparent flex items-center justify-center gap-1.5 transition">
+        <button data-tab="script" type="button" class="right-tab flex-1 h-full text-[11.5px] font-semibold text-nle-cyan border-b-2 border-nle-cyan flex items-center justify-center gap-1.5 transition">
           <span>Kịch bản</span>
           <span id="badgeScript" class="px-1.5 py-0.2 rounded bg-nle-surface text-[10px] text-emerald-300">0</span>
+        </button>
+        <button data-tab="notes" type="button" class="right-tab flex-1 h-full text-[11.5px] font-medium text-nle-muted hover:text-white border-b-2 border-transparent flex items-center justify-center gap-1.5 transition">
+          <span>Note SFX</span>
+          <span id="badgeNotes" class="px-1.5 py-0.2 rounded bg-nle-surface text-[10px] text-amber-300">0</span>
         </button>
         <button data-tab="transcript" type="button" class="right-tab flex-1 h-full text-[11.5px] font-medium text-nle-muted hover:text-white border-b-2 border-transparent flex items-center justify-center gap-1.5 transition">
           <span>Tìm thoại</span>
@@ -325,7 +325,7 @@
       </div>
 
       <!-- TAB 2: DIRECTOR NOTES (SFX / SLOW-MO / SPEED) -->
-      <div id="panelNotes" class="right-panel flex-1 flex flex-col min-h-0">
+      <div id="panelNotes" class="right-panel hidden flex-1 flex flex-col min-h-0">
         <form id="noteForm" class="p-2.5 border-b border-nle-border bg-[#191919] space-y-2 shrink-0">
           <div class="grid grid-cols-2 gap-2">
             <div>
@@ -351,16 +351,49 @@
       </div>
 
       <!-- TAB 3: SCRIPT TABLE -->
-      <div id="panelScript" class="right-panel hidden flex-1 flex flex-col min-h-0">
-        <form id="manualCutForm" class="p-2.5 border-b border-nle-border bg-[#191919] space-y-2 shrink-0">
-          <div class="text-[10.5px] text-nle-muted font-medium">Chèn / ghi đè góc máy theo khoảng thời gian</div>
-          <div class="grid grid-cols-3 gap-1.5">
-            <input id="cutStartInput" type="text" value="00:00" placeholder="Từ" class="px-2 py-1 rounded bg-nle-bg border border-nle-border font-mono text-xs text-white focus:outline-none focus:border-nle-cyan" />
-            <input id="cutEndInput" type="text" value="00:10" placeholder="Đến" class="px-2 py-1 rounded bg-nle-bg border border-nle-border font-mono text-xs text-white focus:outline-none focus:border-nle-cyan" />
-            <select id="cutCamSelect" class="px-1.5 py-1 rounded bg-nle-bg border border-nle-border text-[11px] text-white focus:outline-none focus:border-nle-cyan"></select>
+      <div id="panelScript" class="right-panel flex-1 flex flex-col min-h-0">
+        <!-- Quick 1-Click Cut & In/Out Form -->
+        <div class="p-2.5 border-b border-nle-border bg-[#191919] space-y-2.5 shrink-0">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[11px] font-semibold text-white">Cắt góc nhanh tại mốc hiện tại</span>
+            <button id="btnUndoScript" type="button" disabled class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-nle-surface hover:bg-nle-hover disabled:opacity-35 disabled:pointer-events-none border border-nle-border text-[10.5px] text-[#d4d4d4] transition" title="Hoàn tác thao tác cắt gần nhất (Ctrl+Z)">
+              <i data-lucide="undo-2" class="w-3 h-3"></i>
+              <span>Hoàn tác</span>
+            </button>
           </div>
-          <button type="submit" class="w-full py-1.5 rounded bg-nle-cyan hover:bg-[#00d8e0] text-[#0d1414] font-semibold text-xs transition">+ Áp dụng vào kịch bản</button>
-        </form>
+          <div id="quickCutButtons" class="grid grid-cols-3 gap-1.5"></div>
+
+          <form id="manualCutForm" class="pt-2 border-t border-[#262626] space-y-1.5">
+            <div class="flex items-center justify-between text-[10.5px] text-nle-muted">
+              <span class="font-medium">Hoặc chọn đoạn In → Out</span>
+              <span class="text-[10px]">Phím <kbd class="px-1 rounded bg-nle-bg border border-nle-border text-white font-mono">I</kbd> / <kbd class="px-1 rounded bg-nle-bg border border-nle-border text-white font-mono">O</kbd></span>
+            </div>
+            <div class="grid grid-cols-2 gap-1.5">
+              <div class="flex items-center gap-1">
+                <input id="cutStartInput" type="text" value="00:00" placeholder="Từ" class="w-full min-w-0 px-2 py-1 rounded bg-nle-bg border border-nle-border font-mono text-xs text-white focus:outline-none focus:border-nle-cyan" />
+                <button id="btnSetCutStart" type="button" class="px-1.5 py-1 rounded bg-nle-surface hover:bg-nle-hover border border-nle-border text-[10px] font-mono text-nle-cyan shrink-0" title="Lấy mốc hiện tại làm điểm đầu (I)">In</button>
+              </div>
+              <div class="flex items-center gap-1">
+                <input id="cutEndInput" type="text" value="00:10" placeholder="Đến" class="w-full min-w-0 px-2 py-1 rounded bg-nle-bg border border-nle-border font-mono text-xs text-white focus:outline-none focus:border-nle-cyan" />
+                <button id="btnSetCutEnd" type="button" class="px-1.5 py-1 rounded bg-nle-surface hover:bg-nle-hover border border-nle-border text-[10px] font-mono text-nle-cyan shrink-0" title="Lấy mốc hiện tại làm điểm cuối (O)">Out</button>
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <select id="cutCamSelect" class="flex-1 min-w-0 px-2 py-1.5 rounded bg-nle-bg border border-nle-border text-[11px] text-white focus:outline-none focus:border-nle-cyan"></select>
+              <button type="submit" class="px-3 py-1.5 rounded bg-nle-cyan hover:bg-[#00d8e0] text-[#0d1414] font-semibold text-xs transition shrink-0">+ Thêm đoạn</button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Summary & Quick Export Bar -->
+        <div class="px-2.5 py-1.5 bg-[#1a1a1a] border-b border-nle-border flex items-center justify-between gap-2 text-[10.5px] shrink-0">
+          <span id="scriptSummaryText" class="text-nle-muted font-mono">0 đoạn cắt</span>
+          <div class="flex items-center gap-1.5">
+            <button id="btnSplitCurrentCut" type="button" class="px-2 py-0.5 rounded bg-nle-surface hover:bg-nle-hover border border-nle-border text-[#d4d4d4] transition" title="Cắt đôi đoạn hiện tại tại vị trí playhead">Cắt đôi</button>
+            <button id="btnExportExcelInline" type="button" class="px-2 py-0.5 rounded bg-emerald-600/25 hover:bg-emerald-600/40 border border-emerald-500/40 text-emerald-300 font-semibold transition">Xuất .xlsx</button>
+          </div>
+        </div>
+
         <div id="scriptList" class="flex-1 overflow-y-auto p-2 space-y-1.5 bg-[#161616]"></div>
       </div>
     </aside>
@@ -566,7 +599,7 @@
       scriptCuts: [],
       notes: [],
       selectedNoteTags: new Set(['SFX']),
-      activeRightTab: 'notes',
+      activeRightTab: 'script',
       playbackMode: 'youtube_sync',
       driveApiKey: 'AIzaSyC-J1Fexp_NrV4O4wk4bv1vyHcdLCBgkIQ',
       masterJsonFileId: '1-m--JfnOJaTqxY0L2sxgW7ady1WaEAj1',
@@ -604,6 +637,37 @@
     let scrubPointerId = null;
     let lastActiveTranscriptIdx = -2;
     let currentActiveLine = null;
+    let lastActiveCutId = null;
+    let uidSeq = 1;
+    const scriptHistory = [];
+
+    function makeUid(prefix = 'id') {
+      return `${prefix}_${Date.now()}_${uidSeq++}`;
+    }
+
+    function pushScriptHistory() {
+      scriptHistory.push(JSON.stringify(state.scriptCuts));
+      if (scriptHistory.length > 30) scriptHistory.shift();
+      const btn = document.getElementById('btnUndoScript');
+      if (btn) btn.disabled = scriptHistory.length === 0;
+    }
+
+    function undoScriptCut() {
+      if (!scriptHistory.length) {
+        showToast('Không có thao tác nào để hoàn tác.');
+        return;
+      }
+      try {
+        state.scriptCuts = JSON.parse(scriptHistory.pop());
+        saveLocal();
+        renderProgramTrack();
+        renderScriptPanel();
+        updateMonitorMetadataOnly();
+        const btn = document.getElementById('btnUndoScript');
+        if (btn) btn.disabled = scriptHistory.length === 0;
+        showToast('Đã hoàn tác kịch bản!');
+      } catch (e) {}
+    }
 
     function parseYouTubeId(input) {
       const s = String(input || '').trim();
@@ -771,7 +835,15 @@
         const raw = localStorage.getItem('vdb_studio_v5') || localStorage.getItem('vdb_studio_v3');
         if (!raw) return;
         const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed.scriptCuts)) state.scriptCuts = parsed.scriptCuts;
+        if (Array.isArray(parsed.scriptCuts)) {
+          const seenIds = new Set();
+          state.scriptCuts = parsed.scriptCuts.map(c => {
+            let id = c.id || makeUid('cut');
+            if (seenIds.has(id)) id = makeUid('cut');
+            seenIds.add(id);
+            return { ...c, id };
+          });
+        }
         if (Array.isArray(parsed.notes)) state.notes = parsed.notes;
         if (Array.isArray(parsed.slots) && parsed.slots.length === 3) state.slots = parsed.slots;
         if (parsed.ytVideoIds && typeof parsed.ytVideoIds === 'object') {
@@ -832,6 +904,7 @@
       const scrubBar = document.getElementById('playerScrubBar');
       if (scrubBar) { scrubBar.max = Math.max(0.1, sc.dur); scrubBar.value = 0; }
       lastActiveTranscriptIdx = -2;
+      lastActiveCutId = null;
       renderAll();
       if (state.playbackMode === 'youtube_sync') {
         seekAllYouTubePaused(state.viewStart);
@@ -1303,27 +1376,48 @@
     }
 
     // === AUTO-SCRIPT CUT ENGINE ===
-    function applyCameraCut(camId, atRelSec, explicitEnd = null) {
+    function normalizeAndSaveSceneCuts(sceneCuts, { skipMerge = false } = {}) {
+      const otherSceneCuts = state.scriptCuts.filter(c => c.sceneKey !== state.activeSceneKey);
+      const cuts = sceneCuts.slice().sort((a, b) => a.start - b.start);
+      const out = [];
+      for (const c of cuts) {
+        if (c.end - c.start < 0.2) continue;
+        const prev = out[out.length - 1];
+        if (!skipMerge && prev && prev.camId === c.camId && (prev.note || '') === (c.note || '') && Math.abs(prev.end - c.start) <= 0.25) {
+          prev.end = c.end;
+        } else {
+          out.push(c);
+        }
+      }
+      state.scriptCuts = [...otherSceneCuts, ...out];
+      saveLocal();
+      renderProgramTrack();
+      renderScriptPanel();
+      updateMonitorMetadataOnly();
+    }
+
+    function applyCameraCut(camId, atRelSec, explicitEnd = null, opts = {}) {
+      const { recordHistory = true, silent = false, note = '' } = opts;
+      if (recordHistory) pushScriptHistory();
       const dur = Math.max(1, state.viewEnd - state.viewStart);
       const t = Math.max(0, Math.min(dur, Math.round(atRelSec * 10) / 10));
       const endT = explicitEnd !== null ? Math.max(t + 0.5, Math.min(dur, Math.round(explicitEnd * 10) / 10)) : dur;
 
-      let otherSceneCuts = state.scriptCuts.filter(c => c.sceneKey !== state.activeSceneKey);
       let cuts = getSceneCuts().map(c => ({ ...c }));
 
       if (cuts.length === 0) {
         const snapStart = (t <= 1.0 && explicitEnd === null) ? 0 : t;
-        cuts.push({ id: 'cut_' + Date.now(), sceneKey: state.activeSceneKey, start: snapStart, end: endT, camId });
+        cuts.push({ id: makeUid('cut'), sceneKey: state.activeSceneKey, start: snapStart, end: endT, camId, note });
       } else if (explicitEnd !== null) {
         const next = [];
         for (const c of cuts) {
           if (c.end <= t || c.start >= endT) next.push(c);
           else {
-            if (c.start < t) next.push({ ...c, id: c.id + '_a', end: t });
-            if (c.end > endT) next.push({ ...c, id: c.id + '_b', start: endT });
+            if (c.start < t) next.push({ ...c, id: makeUid('cut'), end: t });
+            if (c.end > endT) next.push({ ...c, id: makeUid('cut'), start: endT });
           }
         }
-        next.push({ id: 'cut_' + Date.now(), sceneKey: state.activeSceneKey, start: t, end: endT, camId });
+        next.push({ id: makeUid('cut'), sceneKey: state.activeSceneKey, start: t, end: endT, camId, note });
         cuts = next;
       } else {
         const next = [];
@@ -1332,35 +1426,41 @@
           if (c.end <= t) next.push(c);
           else if (c.start < t && c.end > t) {
             if (t - c.start >= 0.4) next.push({ ...c, end: t });
-            next.push({ id: 'cut_' + Date.now(), sceneKey: state.activeSceneKey, start: t, end: c.end, camId });
+            next.push({ id: makeUid('cut'), sceneKey: state.activeSceneKey, start: t, end: c.end, camId, note: c.note || '' });
             inserted = true;
           } else if (!inserted && c.start >= t) {
-            next.push({ id: 'cut_' + Date.now(), sceneKey: state.activeSceneKey, start: t, end: c.start, camId });
+            next.push({ id: makeUid('cut'), sceneKey: state.activeSceneKey, start: t, end: c.start, camId, note });
             next.push(c);
             inserted = true;
           } else {
             next.push(c);
           }
         }
-        if (!inserted) cuts.push({ id: 'cut_' + Date.now(), sceneKey: state.activeSceneKey, start: t, end: dur, camId });
+        if (!inserted) cuts.push({ id: makeUid('cut'), sceneKey: state.activeSceneKey, start: t, end: dur, camId, note });
         else cuts = next;
       }
 
-      cuts.sort((a, b) => a.start - b.start);
-      const merged = [];
-      for (const c of cuts) {
-        if (c.end - c.start < 0.2) continue;
-        const prev = merged[merged.length - 1];
-        if (prev && prev.camId === c.camId && Math.abs(prev.end - c.start) <= 0.25) prev.end = c.end;
-        else merged.push(c);
-      }
+      normalizeAndSaveSceneCuts(cuts);
+      if (!silent) showToast(`Đã cắt sang ${(CAM_BY_ID[camId] || CAMERAS[0]).short} tại ${fmtTime(t)}`);
+    }
 
-      state.scriptCuts = [...otherSceneCuts, ...merged];
-      saveLocal();
-      renderProgramTrack();
-      renderScriptPanel();
-      updateMonitorMetadataOnly();
-      showToast(`Đã cắt sang ${CAM_BY_ID[camId].short} tại ${fmtTime(t)}`);
+    function splitCutAt(cutId, atRelSec) {
+      const cuts = getSceneCuts().map(c => ({ ...c }));
+      const idx = cuts.findIndex(c => c.id === cutId);
+      if (idx < 0) return;
+      const c = cuts[idx];
+      const splitT = Math.round(atRelSec * 10) / 10;
+      if (splitT <= c.start + 0.3 || splitT >= c.end - 0.3) {
+        showToast('Đưa playhead vào giữa đoạn cắt để cắt đôi.');
+        return;
+      }
+      pushScriptHistory();
+      cuts.splice(idx, 1,
+        { ...c, end: splitT },
+        { ...c, id: makeUid('cut'), start: splitT, note: '' }
+      );
+      normalizeAndSaveSceneCuts(cuts, { skipMerge: true });
+      showToast(`Đã cắt đôi đoạn tại ${fmtTime(splitT)}`);
     }
 
     // === MONITORS ===
@@ -1467,6 +1567,18 @@
         cutInd.innerHTML = `<span class="px-2 py-0.5 rounded-sm font-semibold text-[10.5px]" style="background:${ac.bg}; color:${ac.color}; border:1px solid ${ac.border};">ON AIR · ${escapeHtml(ac.short)}</span>`;
       } else {
         cutInd.textContent = 'Chưa chọn góc cắt';
+      }
+
+      const activeCutId = activeCut ? activeCut.id : null;
+      if (activeCutId !== lastActiveCutId) {
+        lastActiveCutId = activeCutId;
+        document.querySelectorAll('#scriptList .script-card').forEach(el => {
+          const isCur = activeCutId && el.dataset.cutCardId === activeCutId;
+          el.classList.toggle('border-nle-cyan', !!isCur);
+          el.classList.toggle('bg-nle-cyan/10', !!isCur);
+          el.classList.toggle('border-[#2c2c2c]', !isCur);
+          el.classList.toggle('bg-[#1e1e1e]', !isCur);
+        });
       }
 
       for (let i = 0; i < 3; i++) {
@@ -1723,34 +1835,89 @@
       `).join('');
     }
 
+    function renderQuickCutButtons() {
+      const wrap = document.getElementById('quickCutButtons');
+      if (!wrap) return;
+      const ordered = [];
+      const seen = new Set();
+      state.slots.forEach((cid, idx) => {
+        if (CAM_BY_ID[cid] && !seen.has(cid)) {
+          ordered.push({ cam: CAM_BY_ID[cid], key: String(idx + 1) });
+          seen.add(cid);
+        }
+      });
+      CAMERAS.forEach(cam => {
+        if (!seen.has(cam.id)) {
+          ordered.push({ cam, key: '' });
+          seen.add(cam.id);
+        }
+      });
+      wrap.innerHTML = ordered.map(({ cam, key }) => `
+        <button data-quick-cut-cam="${cam.id}" type="button" class="px-2 py-1.5 rounded border text-[11px] font-semibold flex items-center justify-center gap-1.5 transition hover:brightness-125 active:scale-[0.98] truncate"
+                style="background:${cam.bg}; border-color:${cam.border}; color:${cam.color};" title="Cắt sang ${escapeHtml(cam.label)} tại mốc hiện tại${key ? ` (Phím ${key})` : ''}">
+          ${key ? `<span class="w-4 h-4 rounded-sm bg-black/40 text-[10px] font-mono flex items-center justify-center shrink-0">${key}</span>` : `<span class="w-2 h-2 rounded-full shrink-0" style="background:${cam.border};"></span>`}
+          <span class="truncate">${escapeHtml(cam.short)}</span>
+        </button>
+      `).join('');
+    }
+
     function renderScriptPanel() {
+      renderQuickCutButtons();
+      const undoBtn = document.getElementById('btnUndoScript');
+      if (undoBtn) undoBtn.disabled = scriptHistory.length === 0;
+
       const cuts = getSceneCuts();
       document.getElementById('badgeScript').textContent = state.scriptCuts.length;
+      const totalDur = cuts.reduce((acc, c) => acc + Math.max(0, c.end - c.start), 0);
+      const sumEl = document.getElementById('scriptSummaryText');
+      if (sumEl) sumEl.textContent = `${cuts.length} đoạn cắt · ${fmtTime(totalDur)}`;
+
       const box = document.getElementById('scriptList');
       if (!cuts.length) {
-        box.innerHTML = `<div class="p-3.5 rounded bg-[#1e1e1e] border border-[#2c2c2c] text-nle-muted space-y-1.5 leading-relaxed"><div class="font-semibold text-white">Cách dựng nhanh với 3 máy YouTube:</div><div>1. Bấm <strong>Phát (Space)</strong> — web tự đệm sẵn 3 máy rồi thả chạy đồng bộ.</div><div>2. Bấm trực tiếp màn hình <strong>1 / 2 / 3</strong> (hoặc phím 1 2 3) để cắt góc kịch bản.</div><div>3. Bấm <strong>Xuất Excel</strong> ở góc phải trên để tải bảng kịch bản 3 sheet.</div></div>`;
+        box.innerHTML = `<div class="p-3.5 rounded bg-[#1e1e1e] border border-[#2c2c2c] text-nle-muted space-y-1.5 leading-relaxed"><div class="font-semibold text-white">Cách dựng kịch bản nhanh:</div><div>1. Bấm <strong>Phát (Space)</strong> rồi bấm nút góc máy phía trên (hoặc phím <strong>1 / 2 / 3</strong>, hoặc bấm thẳng vào màn hình) để cắt góc ngay tại mốc đang xem.</div><div>2. Hoặc bấm phím <strong>I</strong> (đầu) → <strong>O</strong> (cuối) rồi bấm <strong>+ Thêm đoạn</strong>.</div><div>3. Có thể sửa trực tiếp góc máy, mốc giờ và ghi chú ngay trên từng thẻ, sau đó bấm <strong>Xuất Excel</strong>.</div></div>`;
         return;
       }
+      const activeCut = getActiveCutAt(state.playhead);
+      const activeCutId = activeCut ? activeCut.id : null;
+      lastActiveCutId = activeCutId;
+
       box.innerHTML = cuts.map((c, idx) => {
         const cam = CAM_BY_ID[c.camId] || CAMERAS[0];
         const midGlobal = state.viewStart + (c.start + c.end) / 2;
         const clip = getActiveClipAt(c.camId, midGlobal);
         const segStartG = state.viewStart + c.start;
         const segEndG = state.viewStart + c.end;
-        const lines = state.transcript.filter(t => t.e > segStartG && t.s < segEndG).map(t => t.t).slice(0, 2).join(' / ');
+        const matchedLines = state.transcript.filter(t => t.e > segStartG && t.s < segEndG);
+        const linesPreview = matchedLines.slice(0, 3).map(t => t.t).join(' / ');
+        const extraLines = matchedLines.length > 3 ? matchedLines.length - 3 : 0;
         const relNotes = state.notes.filter(n => n.sceneKey === c.sceneKey && n.end > c.start && n.start < c.end);
+        const isCur = activeCutId && c.id === activeCutId;
+        const camOptions = CAMERAS.map(cm => `<option value="${cm.id}" class="bg-[#1b1b1b] text-white"${cm.id === c.camId ? ' selected' : ''}>${escapeHtml(cm.label)}</option>`).join('');
         return `
-          <div data-jump-cut="${c.start}" class="script-card p-2.5 rounded bg-[#1e1e1e] border border-[#2c2c2c] hover:border-[#4a4a4a] cursor-pointer transition">
+          <div data-jump-cut="${c.start}" data-cut-card-id="${c.id}" class="script-card p-2.5 rounded border hover:border-[#525252] cursor-pointer transition space-y-1.5 ${isCur ? 'border-nle-cyan bg-nle-cyan/10' : 'border-[#2c2c2c] bg-[#1e1e1e]'}">
+            <div class="flex items-center justify-between gap-1.5">
+              <div class="flex items-center gap-1 min-w-0">
+                <span class="font-mono text-[10.5px] text-nle-muted font-semibold shrink-0">#${idx + 1}</span>
+                <input data-edit-start="${c.id}" type="text" value="${fmtTime(c.start)}" class="w-[58px] px-1 py-0.5 rounded bg-nle-bg border border-[#333] font-mono text-[10.5px] text-white text-center focus:outline-none focus:border-nle-cyan" title="Mốc bắt đầu (MM:SS hoặc HH:MM:SS)" />
+                <span class="text-nle-muted text-[10px]">–</span>
+                <input data-edit-end="${c.id}" type="text" value="${fmtTime(c.end)}" class="w-[58px] px-1 py-0.5 rounded bg-nle-bg border border-[#333] font-mono text-[10.5px] text-white text-center focus:outline-none focus:border-nle-cyan" title="Mốc kết thúc (MM:SS hoặc HH:MM:SS)" />
+                <span class="text-[10px] font-mono text-nle-muted shrink-0">(${(c.end - c.start).toFixed(1)}s)</span>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button data-split-cut="${c.id}" type="button" class="text-nle-muted hover:text-nle-cyan text-[10.5px] font-medium" title="Cắt đôi đoạn này">Cắt</button>
+                <button data-del-cut="${c.id}" type="button" class="text-nle-muted hover:text-red-400 text-[10.5px] font-medium" title="Xóa đoạn cắt">Xóa</button>
+              </div>
+            </div>
             <div class="flex items-center justify-between gap-2">
-              <span class="font-mono text-[11px] font-semibold text-white">#${idx + 1} · ${fmtTime(c.start)} – ${fmtTime(c.end)} <span class="text-nle-muted font-normal">(${(c.end - c.start).toFixed(1)}s)</span></span>
-              <button data-del-cut="${c.id}" type="button" class="text-nle-muted hover:text-red-400 text-xs">Xóa</button>
+              <div class="flex items-center gap-1.5 min-w-0 flex-1">
+                <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${cam.border};"></span>
+                <select data-edit-cam="${c.id}" class="flex-1 min-w-0 px-1.5 py-0.5 rounded text-[11px] font-semibold focus:outline-none cursor-pointer" style="background:${cam.bg}; color:${cam.color}; border:1px solid ${cam.border};">${camOptions}</select>
+              </div>
+              <span class="font-mono text-[10px] text-nle-muted truncate max-w-[95px]" title="${clip ? escapeHtml(clip.fn) : 'Nền đen'}">${clip ? escapeHtml(clip.fn) : 'Nền đen'}</span>
             </div>
-            <div class="mt-1 flex items-center justify-between gap-2">
-              <span class="px-1.5 py-0.5 rounded-sm text-[10px] font-semibold" style="background:${cam.bg}; color:${cam.color}; border:1px solid ${cam.border};">${escapeHtml(cam.label)}</span>
-              <span class="font-mono text-[10px] text-nle-muted truncate">${clip ? escapeHtml(clip.fn) : 'Nền đen'}</span>
-            </div>
-            ${lines ? `<div class="mt-1 text-[11px] text-[#bdbdbd] italic leading-snug whitespace-normal break-words">“${escapeHtml(lines)}”</div>` : ''}
-            ${relNotes.length ? `<div class="mt-1 text-[10px] text-amber-300">Note: ${escapeHtml(relNotes.map(n => `[${n.tags.join('+')}] ${n.text}`).join(' | '))}</div>` : ''}
+            <input data-edit-note="${c.id}" type="text" value="${escapeHtml(c.note || '')}" placeholder="Ghi chú dựng (VD: zoom mặt, giữ nguyên, cắt bỏ...)" class="w-full px-2 py-1 rounded bg-[#141414] border border-[#2a2a2a] text-[11px] text-[#e6e6e6] placeholder-[#666] focus:outline-none focus:border-nle-cyan" />
+            ${linesPreview ? `<div class="text-[11px] text-[#bdbdbd] italic leading-snug whitespace-normal break-words">“${escapeHtml(linesPreview)}”${extraLines ? ` <span class="not-italic text-[10px] text-nle-cyan">(+${extraLines} câu khác)</span>` : ''}</div>` : ''}
+            ${relNotes.length ? `<div class="text-[10px] text-amber-300 leading-snug">Note SFX: ${escapeHtml(relNotes.map(n => `[${n.tags.join('+')}] ${n.text}`).join(' | '))}</div>` : ''}
           </div>`;
       }).join('');
     }
@@ -1881,71 +2048,166 @@
       } catch (e) {}
     }
 
-    // === EXCEL EXPORT ===
-    function exportExcelWorkbook() {
-      if (typeof XLSX === 'undefined') { showToast('Thư viện Excel chưa sẵn sàng.'); return; }
-      const wb = XLSX.utils.book_new();
-      const cutRows = state.scriptCuts
-        .slice()
-        .sort((a, b) => a.sceneKey.localeCompare(b.sceneKey) || a.start - b.start)
-        .map((c, i) => {
-          const sc = state.scenes.find(s => s.key === c.sceneKey);
-          const vStart = sc ? sc.start : 0;
-          const gStart = vStart + c.start;
-          const gEnd = vStart + c.end;
-          const cam = CAM_BY_ID[c.camId] || CAMERAS[0];
-          const clip = getActiveClipAt(c.camId, (gStart + gEnd) / 2);
-          const dlg = state.transcript.filter(t => t.e > gStart && t.s < gEnd).map(t => t.t).join(' ');
-          const relNotes = state.notes
-            .filter(n => n.sceneKey === c.sceneKey && n.end > c.start && n.start < c.end)
-            .map(n => `[${n.tags.join('+')}] ${fmtTime(n.start)}-${fmtTime(n.end)}: ${n.text}`)
-            .join(' | ');
-          return {
+    // === EXCEL EXPORT (SAFE 32,767-CHAR LIMIT + CDN FALLBACK + CSV FALLBACK) ===
+    function safeExcelCell(val, maxLen = 32000) {
+      if (val === null || val === undefined) return '';
+      if (typeof val === 'number' || typeof val === 'boolean') return val;
+      const cleaned = String(val).replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, ' ');
+      if (cleaned.length <= maxLen) return cleaned;
+      return cleaned.slice(0, maxLen - 70) + ' … [Đã rút gọn do giới hạn 32,767 ký tự/ô — xem đủ ở sheet Thoai_Day_Du]';
+    }
+
+    function ensureXlsxLib() {
+      if (typeof XLSX !== 'undefined') return Promise.resolve(true);
+      const urls = [
+        'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js',
+        'https://unpkg.com/xlsx@0.18.5/dist/xlsx.full.min.js'
+      ];
+      return new Promise(resolve => {
+        let idx = 0;
+        const tryNext = () => {
+          if (typeof XLSX !== 'undefined') return resolve(true);
+          if (idx >= urls.length) return resolve(false);
+          const s = document.createElement('script');
+          s.src = urls[idx++];
+          s.async = true;
+          s.onload = () => resolve(typeof XLSX !== 'undefined');
+          s.onerror = tryNext;
+          document.head.appendChild(s);
+        };
+        tryNext();
+      });
+    }
+
+    function triggerBlobDownload(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => {
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      }, 1000);
+    }
+
+    function exportCsvFallback(rows, filename) {
+      const headers = Object.keys(rows[0] || {});
+      const esc = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+      const csv = '\uFEFF' + [headers.map(esc).join(','), ...rows.map(r => headers.map(h => esc(r[h])).join(','))].join('\r\n');
+      triggerBlobDownload(new Blob([csv], { type: 'text/csv;charset=utf-8;' }), filename);
+    }
+
+    async function exportExcelWorkbook() {
+      const btn = document.getElementById('btnExportExcel');
+      const prevHtml = btn ? btn.innerHTML : '';
+      if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<span>Đang xuất...</span>';
+      }
+      try {
+        const cutRows = state.scriptCuts
+          .slice()
+          .sort((a, b) => a.sceneKey.localeCompare(b.sceneKey) || a.start - b.start)
+          .map((c, i) => {
+            const sc = state.scenes.find(s => s.key === c.sceneKey);
+            const vStart = sc ? sc.start : 0;
+            const gStart = vStart + c.start;
+            const gEnd = vStart + c.end;
+            const cam = CAM_BY_ID[c.camId] || CAMERAS[0];
+            const activeClips = state.clips
+              .filter(cl => cl.cam === c.camId && cl.te > gStart && cl.ts < gEnd)
+              .map(cl => cl.fn);
+            const clipNames = activeClips.length ? [...new Set(activeClips)].join(', ') : '';
+            const dlg = state.transcript.filter(t => t.e > gStart && t.s < gEnd).map(t => t.t).join(' ');
+            const relNotes = state.notes
+              .filter(n => n.sceneKey === c.sceneKey && n.end > c.start && n.start < c.end)
+              .map(n => `[${(n.tags || []).join('+')}] ${fmtTime(n.start)}-${fmtTime(n.end)}: ${n.text}`)
+              .join(' | ');
+            return {
+              'STT': i + 1,
+              'Cảnh': safeExcelCell(c.sceneKey === 'ALL' ? 'Toàn bộ (Gapless)' : c.sceneKey),
+              'Bắt đầu': fmtTime(c.start),
+              'Kết thúc': fmtTime(c.end),
+              'Thời lượng (s)': Number((c.end - c.start).toFixed(1)),
+              'Góc máy chọn': safeExcelCell(cam.label),
+              'File Clip nguồn': safeExcelCell(clipNames),
+              'Thoại trong đoạn': safeExcelCell(dlg),
+              'Ghi chú đoạn cắt': safeExcelCell(c.note || ''),
+              'Ghi chú hậu kỳ (SFX / Slow-mo / Tua)': safeExcelCell(relNotes)
+            };
+          });
+
+        const safeCutSheet = cutRows.length ? cutRows : [{ 'Thông báo': 'Chưa có đoạn cắt góc máy nào trong kịch bản.' }];
+
+        const hasXlsx = await ensureXlsxLib();
+        if (!hasXlsx) {
+          exportCsvFallback(safeCutSheet, 'Vua_Dau_Best_Kich_Ban_Dung.csv');
+          showToast('Không tải được thư viện .xlsx — đã xuất file CSV (mở trực tiếp bằng Excel)!');
+          return;
+        }
+
+        const wb = XLSX.utils.book_new();
+        const ws1 = XLSX.utils.json_to_sheet(safeCutSheet);
+        ws1['!cols'] = [{ wch: 5 }, { wch: 18 }, { wch: 10 }, { wch: 10 }, { wch: 14 }, { wch: 24 }, { wch: 22 }, { wch: 50 }, { wch: 30 }, { wch: 38 }];
+        XLSX.utils.book_append_sheet(wb, ws1, 'Kich_Ban_Dung');
+
+        const noteRows = state.notes
+          .slice()
+          .sort((a, b) => a.sceneKey.localeCompare(b.sceneKey) || a.start - b.start)
+          .map((n, i) => ({
             'STT': i + 1,
-            'Cảnh': c.sceneKey === 'ALL' ? 'Toàn bộ (Gapless)' : c.sceneKey,
-            'Bắt đầu': fmtTime(c.start),
-            'Kết thúc': fmtTime(c.end),
-            'Thời lượng (s)': Number((c.end - c.start).toFixed(1)),
-            'Góc máy chọn': cam.label,
-            'File Clip nguồn': clip ? clip.fn : '',
-            'Thoại trong đoạn': dlg,
-            'Ghi chú hậu kỳ (SFX / Slow-mo / Tua)': relNotes
-          };
-        });
-      const ws1 = XLSX.utils.json_to_sheet(cutRows.length ? cutRows : [{ 'Thông báo': 'Chưa có đoạn cắt góc máy nào trong kịch bản.' }]);
-      ws1['!cols'] = [{ wch: 5 }, { wch: 18 }, { wch: 10 }, { wch: 10 }, { wch: 14 }, { wch: 24 }, { wch: 18 }, { wch: 50 }, { wch: 40 }];
-      XLSX.utils.book_append_sheet(wb, ws1, 'Kich_Ban_Dung');
+            'Cảnh': safeExcelCell(n.sceneKey === 'ALL' ? 'Toàn bộ (Gapless)' : n.sceneKey),
+            'Bắt đầu': fmtTime(n.start),
+            'Kết thúc': fmtTime(n.end),
+            'Thời lượng (s)': Number((n.end - n.start).toFixed(1)),
+            'Hiệu ứng / Tag': safeExcelCell((n.tags || []).join(', ')),
+            'Nội dung ghi chú': safeExcelCell(n.text)
+          }));
+        const ws2 = XLSX.utils.json_to_sheet(noteRows.length ? noteRows : [{ 'Thông báo': 'Chưa có ghi chú hậu kỳ.' }]);
+        ws2['!cols'] = [{ wch: 5 }, { wch: 18 }, { wch: 10 }, { wch: 10 }, { wch: 14 }, { wch: 22 }, { wch: 52 }];
+        XLSX.utils.book_append_sheet(wb, ws2, 'Ghi_Chu_Hau_Ky');
 
-      const noteRows = state.notes.slice().sort((a, b) => a.sceneKey.localeCompare(b.sceneKey) || a.start - b.start).map((n, i) => ({
-        'STT': i + 1,
-        'Cảnh': n.sceneKey === 'ALL' ? 'Toàn bộ (Gapless)' : n.sceneKey,
-        'Bắt đầu': fmtTime(n.start),
-        'Kết thúc': fmtTime(n.end),
-        'Thời lượng (s)': Number((n.end - n.start).toFixed(1)),
-        'Hiệu ứng / Tag': n.tags.join(', '),
-        'Nội dung ghi chú': n.text
-      }));
-      const ws2 = XLSX.utils.json_to_sheet(noteRows.length ? noteRows : [{ 'Thông báo': 'Chưa có ghi chú hậu kỳ.' }]);
-      ws2['!cols'] = [{ wch: 5 }, { wch: 18 }, { wch: 10 }, { wch: 10 }, { wch: 14 }, { wch: 22 }, { wch: 52 }];
-      XLSX.utils.book_append_sheet(wb, ws2, 'Ghi_Chu_Hau_Ky');
+        const clipRows = state.rawClips.map((c, i) => ({
+          'STT': i + 1,
+          'Góc máy': safeExcelCell((CAM_BY_ID[c.cam] || {}).label || c.cam),
+          'Tên file': safeExcelCell(c.fn),
+          'Mốc bắt đầu (s)': Number(c.ts) || 0,
+          'Mốc kết thúc (s)': Number(c.te) || 0,
+          'Thời lượng (s)': Number(c.dur) || 0,
+          'Độ phân giải': `${c.w || 1920}x${c.h || 1080}`,
+          'Đồng bộ': safeExcelCell(c.sync || 'CLOCK'),
+          'Link Drive': c.did ? `https://drive.google.com/file/d/${c.did}/view` : ''
+        }));
+        const ws3 = XLSX.utils.json_to_sheet(clipRows.length ? clipRows : [{ 'Thông báo': 'Chưa có clip.' }]);
+        ws3['!cols'] = [{ wch: 5 }, { wch: 22 }, { wch: 26 }, { wch: 14 }, { wch: 14 }, { wch: 13 }, { wch: 12 }, { wch: 12 }, { wch: 45 }];
+        XLSX.utils.book_append_sheet(wb, ws3, 'Danh_Sach_Clip_5_May');
 
-      const clipRows = state.rawClips.map((c, i) => ({
-        'STT': i + 1,
-        'Góc máy': (CAM_BY_ID[c.cam] || {}).label || c.cam,
-        'Tên file': c.fn,
-        'Mốc bắt đầu (s)': c.ts,
-        'Mốc kết thúc (s)': c.te,
-        'Thời lượng (s)': c.dur,
-        'Độ phân giải': `${c.w}x${c.h}`,
-        'Đồng bộ': c.sync || 'CLOCK',
-        'Link Drive': c.did ? `https://drive.google.com/file/d/${c.did}/view` : ''
-      }));
-      const ws3 = XLSX.utils.json_to_sheet(clipRows);
-      ws3['!cols'] = [{ wch: 5 }, { wch: 22 }, { wch: 26 }, { wch: 14 }, { wch: 14 }, { wch: 13 }, { wch: 12 }, { wch: 12 }, { wch: 45 }];
-      XLSX.utils.book_append_sheet(wb, ws3, 'Danh_Sach_Clip_5_May');
+        const trRows = state.transcript.map((t, i) => ({
+          'STT': i + 1,
+          'Cảnh': safeExcelCell(t.mc),
+          'Bắt đầu': fmtTime(t.s),
+          'Kết thúc': fmtTime(t.e),
+          'Lời thoại': safeExcelCell(t.t)
+        }));
+        const ws4 = XLSX.utils.json_to_sheet(trRows.length ? trRows : [{ 'Thông báo': 'Chưa có lời thoại.' }]);
+        ws4['!cols'] = [{ wch: 6 }, { wch: 14 }, { wch: 10 }, { wch: 10 }, { wch: 70 }];
+        XLSX.utils.book_append_sheet(wb, ws4, 'Thoai_Day_Du');
 
-      XLSX.writeFile(wb, 'Vua_Dau_Best_Kich_Ban_Dung.xlsx');
-      showToast('Đã xuất Vua_Dau_Best_Kich_Ban_Dung.xlsx (3 sheet)!');
+        const wbout = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+        const blob = new Blob([wbout], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+        triggerBlobDownload(blob, 'Vua_Dau_Best_Kich_Ban_Dung.xlsx');
+        showToast(`Đã xuất Vua_Dau_Best_Kich_Ban_Dung.xlsx (${cutRows.length} đoạn cắt, 4 sheet)!`);
+      } catch (err) {
+        console.error('Excel export failed:', err);
+        showToast('Lỗi xuất Excel: ' + (err && err.message ? err.message : 'không xác định'));
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = prevHtml;
+        }
+      }
     }
 
     // === EVENTS ===
@@ -2009,6 +2271,7 @@
           state.slots[idx] = e.target.value;
           saveLocal();
           updateMonitors();
+          renderQuickCutButtons();
           if (state.playbackMode === 'youtube_sync' && state.isPlaying) {
             setTimeout(() => startYouTubeBarrierSync(state.viewStart + state.playhead), 300);
           }
@@ -2172,6 +2435,7 @@
         const delBtn = e.target.closest('[data-del-cut]');
         if (delBtn) {
           e.stopPropagation();
+          pushScriptHistory();
           state.scriptCuts = state.scriptCuts.filter(c => c.id !== delBtn.dataset.delCut);
           saveLocal(); renderProgramTrack(); renderScriptPanel(); updateMonitorMetadataOnly();
           return;
@@ -2184,18 +2448,21 @@
       });
 
       document.getElementById('btnQuickDemoScript').addEventListener('click', () => {
+        pushScriptHistory();
         const startAt = state.playhead;
         const dur = Math.max(10, state.viewEnd - state.viewStart);
-        applyCameraCut('may_tien', startAt, Math.min(dur, startAt + 10));
-        applyCameraCut('may_toan', Math.min(dur, startAt + 10), Math.min(dur, startAt + 25));
-        applyCameraCut('may_son', Math.min(dur, startAt + 25), Math.min(dur, startAt + 40));
+        applyCameraCut('may_tien', startAt, Math.min(dur, startAt + 10), { recordHistory: false, silent: true });
+        applyCameraCut('may_toan', Math.min(dur, startAt + 10), Math.min(dur, startAt + 25), { recordHistory: false, silent: true });
+        applyCameraCut('may_son', Math.min(dur, startAt + 25), Math.min(dur, startAt + 40), { recordHistory: false, silent: true });
         showToast('Đã chia nhanh 3 đoạn mẫu (40s)!');
       });
 
       document.getElementById('btnClearSceneScript').addEventListener('click', () => {
+        if (!getSceneCuts().length) return;
+        pushScriptHistory();
         state.scriptCuts = state.scriptCuts.filter(c => c.sceneKey !== state.activeSceneKey);
         saveLocal(); renderProgramTrack(); renderScriptPanel(); updateMonitorMetadataOnly();
-        showToast('Đã xóa kịch bản hiện tại.');
+        showToast('Đã xóa kịch bản hiện tại (bấm Hoàn tác nếu muốn khôi phục).');
       });
 
       document.querySelectorAll('.right-tab').forEach(btn => {
@@ -2284,24 +2551,105 @@
         if (card) seekTo(Number(card.dataset.jumpNote));
       });
 
+      document.getElementById('quickCutButtons').addEventListener('click', e => {
+        const btn = e.target.closest('[data-quick-cut-cam]');
+        if (!btn) return;
+        applyCameraCut(btn.dataset.quickCutCam, state.playhead);
+      });
+
+      document.getElementById('btnUndoScript').addEventListener('click', undoScriptCut);
+      document.getElementById('btnSetCutStart').addEventListener('click', () => {
+        document.getElementById('cutStartInput').value = fmtTime(state.playhead);
+        showToast('Đã đánh dấu đầu (In): ' + fmtTime(state.playhead));
+      });
+      document.getElementById('btnSetCutEnd').addEventListener('click', () => {
+        document.getElementById('cutEndInput').value = fmtTime(state.playhead);
+        showToast('Đã đánh dấu cuối (Out): ' + fmtTime(state.playhead));
+      });
+      document.getElementById('btnSplitCurrentCut').addEventListener('click', () => {
+        const activeCut = getActiveCutAt(state.playhead);
+        if (!activeCut) {
+          showToast('Chưa có đoạn cắt nào tại vị trí playhead.');
+          return;
+        }
+        splitCutAt(activeCut.id, state.playhead);
+      });
+      document.getElementById('btnExportExcelInline').addEventListener('click', exportExcelWorkbook);
+
       document.getElementById('manualCutForm').addEventListener('submit', e => {
         e.preventDefault();
         const s = parseTimeInput(document.getElementById('cutStartInput').value);
         const en = parseTimeInput(document.getElementById('cutEndInput').value);
         if (en <= s) { showToast('Mốc kết thúc phải lớn hơn mốc bắt đầu.'); return; }
         applyCameraCut(document.getElementById('cutCamSelect').value, s, en);
+        document.getElementById('cutStartInput').value = fmtTime(en);
+        document.getElementById('cutEndInput').value = fmtTime(Math.min(state.viewEnd - state.viewStart, en + 10));
       });
 
-      document.getElementById('scriptList').addEventListener('click', e => {
+      const scriptListEl = document.getElementById('scriptList');
+      scriptListEl.addEventListener('click', e => {
+        if (e.target.closest('input, select')) return;
+        const splitBtn = e.target.closest('[data-split-cut]');
+        if (splitBtn) {
+          e.stopPropagation();
+          const c = state.scriptCuts.find(x => x.id === splitBtn.dataset.splitCut);
+          if (!c) return;
+          const targetT = (state.playhead > c.start + 0.3 && state.playhead < c.end - 0.3)
+            ? state.playhead
+            : (c.start + c.end) / 2;
+          splitCutAt(c.id, targetT);
+          return;
+        }
         const del = e.target.closest('[data-del-cut]');
         if (del) {
           e.stopPropagation();
+          pushScriptHistory();
           state.scriptCuts = state.scriptCuts.filter(c => c.id !== del.dataset.delCut);
           saveLocal(); renderProgramTrack(); renderScriptPanel(); updateMonitorMetadataOnly();
           return;
         }
         const card = e.target.closest('[data-jump-cut]');
         if (card) seekTo(Number(card.dataset.jumpCut));
+      });
+
+      scriptListEl.addEventListener('change', e => {
+        const camSel = e.target.closest('[data-edit-cam]');
+        if (camSel) {
+          const id = camSel.dataset.editCam;
+          const cuts = getSceneCuts().map(c => c.id === id ? { ...c, camId: camSel.value } : { ...c });
+          pushScriptHistory();
+          normalizeAndSaveSceneCuts(cuts, { skipMerge: true });
+          showToast('Đã đổi góc máy thành ' + (CAM_BY_ID[camSel.value] || CAMERAS[0]).short);
+          return;
+        }
+        const startInp = e.target.closest('[data-edit-start]');
+        const endInp = e.target.closest('[data-edit-end]');
+        if (startInp || endInp) {
+          const id = (startInp || endInp).dataset.editStart || (startInp || endInp).dataset.editEnd;
+          const card = (startInp || endInp).closest('.script-card');
+          const sVal = parseTimeInput(card.querySelector('[data-edit-start]').value);
+          const eVal = parseTimeInput(card.querySelector('[data-edit-end]').value);
+          const dur = Math.max(1, state.viewEnd - state.viewStart);
+          if (eVal <= sVal + 0.1 || sVal < 0 || eVal > dur + 0.5) {
+            showToast('Mốc thời gian không hợp lệ (kết thúc phải lớn hơn bắt đầu).');
+            renderScriptPanel();
+            return;
+          }
+          pushScriptHistory();
+          const cuts = getSceneCuts().map(c => c.id === id ? { ...c, start: Math.max(0, sVal), end: Math.min(dur, eVal) } : { ...c });
+          normalizeAndSaveSceneCuts(cuts, { skipMerge: true });
+          showToast('Đã cập nhật mốc thời gian.');
+          return;
+        }
+        const noteInp = e.target.closest('[data-edit-note]');
+        if (noteInp) {
+          const id = noteInp.dataset.editNote;
+          const target = state.scriptCuts.find(c => c.id === id);
+          if (target) {
+            target.note = noteInp.value.trim();
+            saveLocal();
+          }
+        }
       });
 
       document.getElementById('jsonImportInput').addEventListener('change', e => {
@@ -2365,10 +2713,19 @@
       window.addEventListener('keydown', e => {
         const ae = document.activeElement;
         if (ae && (ae.tagName === 'TEXTAREA' || ae.tagName === 'SELECT' || (ae.tagName === 'INPUT' && ae.type !== 'range' && ae.type !== 'checkbox'))) return;
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); undoScriptCut(); return; }
         if (e.code === 'Space') { e.preventDefault(); togglePlayback(); }
         else if (e.key === '1' && state.autoCutMode) applyCameraCut(state.slots[0], state.playhead);
         else if (e.key === '2' && state.autoCutMode) applyCameraCut(state.slots[1], state.playhead);
         else if (e.key === '3' && state.autoCutMode) applyCameraCut(state.slots[2], state.playhead);
+        else if (e.key.toLowerCase() === 'i') {
+          document.getElementById('cutStartInput').value = fmtTime(state.playhead);
+          showToast('Đã đánh dấu đầu (In): ' + fmtTime(state.playhead));
+        }
+        else if (e.key.toLowerCase() === 'o') {
+          document.getElementById('cutEndInput').value = fmtTime(state.playhead);
+          showToast('Đã đánh dấu cuối (Out): ' + fmtTime(state.playhead));
+        }
         else if (e.key.toLowerCase() === 'j') seekTo(state.playhead - 5);
         else if (e.key.toLowerCase() === 'l') seekTo(state.playhead + 5);
         else if (e.key.toLowerCase() === 'r' && state.playbackMode === 'youtube_sync') {
