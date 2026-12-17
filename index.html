@@ -74,14 +74,23 @@
       overflow: hidden;
     }
     .viewport-16-9 > iframe,
-    .viewport-16-9 > video,
-    .viewport-16-9 > .yt-host {
+    .viewport-16-9 > video {
       position: absolute;
       inset: 0;
       width: 100%;
       height: 100%;
       border: 0;
       background: #000000;
+    }
+    .viewport-16-9 > .yt-host {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      border: 0;
+      background: #000000;
+      transform-origin: top left;
     }
     .viewport-16-9 > .vp-layer {
       position: absolute;
@@ -350,8 +359,14 @@
           </button>
         </div>
 
-        <!-- Right Speed & Auto-Cut -->
+        <!-- Right Quality, Speed & Auto-Cut -->
         <div class="flex items-center gap-2">
+          <select id="qualitySelect" class="bg-nle-bg border border-nle-border rounded px-1.5 py-0.5 text-[11px] font-mono text-[#d4d4d4] focus:outline-none focus:border-nle-cyan cursor-pointer" title="Giới hạn độ phân giải YouTube (tối đa 360p) để tải nhanh & đồng bộ mượt hơn">
+            <option value="tiny">144p</option>
+            <option value="small">240p</option>
+            <option value="medium" selected>360p</option>
+          </select>
+
           <select id="speedSelect" class="bg-nle-bg border border-nle-border rounded px-1.5 py-0.5 text-[11px] font-mono text-[#d4d4d4] focus:outline-none cursor-pointer">
             <option value="0.5">0.5x</option>
             <option value="0.75">0.75x</option>
@@ -717,8 +732,19 @@
       driveFolderId: PRELOADED_DATA.clone_folder_id || '1NdWPdgw6ogNx4UNCHbF56DzsII5-Jiw8',
       slotMuted: [true, false, true, true, true],
       localBlobMap: new Map(),
-      stallLock: true
+      stallLock: true,
+      ytQuality: 'medium' // 'tiny' (144p) | 'small' (240p) | 'medium' (360p max)
     };
+
+    const YT_QUALITIES = {
+      tiny:   { label: '144p', w: 256, h: 144, rank: 0 },
+      small:  { label: '240p', w: 426, h: 240, rank: 1 },
+      medium: { label: '360p', w: 640, h: 360, rank: 2 }
+    };
+    const YT_QUALITY_RANK = { tiny: 0, small: 1, medium: 2, large: 3, hd720: 4, hd1080: 5, hd1440: 6, hd2160: 7, highres: 8 };
+    function getYouTubeQualityConfig() {
+      return YT_QUALITIES[state.ytQuality] || YT_QUALITIES.medium;
+    }
 
     const MAX_SLOTS = 5;
 
@@ -1013,7 +1039,8 @@
           ytVideoIds: state.ytVideoIds,
           driveApiKey: state.driveApiKey,
           playbackMode: state.playbackMode,
-          stallLock: state.stallLock
+          stallLock: state.stallLock,
+          ytQuality: state.ytQuality
         }));
       } catch (e) {}
     }
@@ -1052,6 +1079,7 @@
         }
         if (parsed.driveApiKey) state.driveApiKey = parsed.driveApiKey;
         if (typeof parsed.stallLock === 'boolean') state.stallLock = parsed.stallLock;
+        if (parsed.ytQuality && YT_QUALITIES[parsed.ytQuality]) state.ytQuality = parsed.ytQuality;
         if (parsed.playbackMode && parsed.playbackMode !== 'local_files') {
           if (['youtube_sync', 'drive_embed', 'offline'].includes(parsed.playbackMode)) {
             state.playbackMode = parsed.playbackMode;
@@ -1222,6 +1250,7 @@
 
       ytSync.mountedVid[slotIdx] = vid;
       const startT = Math.floor(state.viewStart + state.playhead);
+      const qCfg = getYouTubeQualityConfig();
       const pv = {
         autoplay: 0,
         cc_load_policy: 0,
@@ -1232,7 +1261,8 @@
         modestbranding: 1,
         playsinline: 1,
         rel: 0,
-        start: startT
+        start: startT,
+        vq: state.ytQuality
       };
       if (location.protocol === 'http:' || location.protocol === 'https:') {
         pv.origin = location.origin;
@@ -1240,11 +1270,14 @@
 
       ytSync.players[slotIdx] = new YT.Player(`ytMount${slotIdx}`, {
         videoId: vid,
+        width: qCfg.w,
+        height: qCfg.h,
         playerVars: pv,
         events: {
           onReady: (ev) => {
             ytSync.playerReady[slotIdx] = true;
             disableYouTubeCaptions(ev.target);
+            enforceYouTubeQuality(ev.target, slotIdx);
             try {
               const rates = ev.target.getAvailablePlaybackRates();
               if (Array.isArray(rates) && rates.length) ytSync.availableRates[slotIdx] = rates;
@@ -1255,7 +1288,7 @@
             const activeCount = getActiveYouTubeSlots().length;
             setDriftBadge(slotIdx, 'READY', 'cyan');
             if (activeCount >= 1 && ytSync.phase === 'IDLE') {
-              setSyncPill(`Sẵn sàng ${activeCount} máy YouTube`, 'emerald');
+              setSyncPill(`Sẵn sàng ${activeCount} máy · ${getYouTubeQualityConfig().label}`, 'emerald');
             } else if (state.isPlaying && ytSync.phase === 'PLAYING' && slotIdx < state.viewCount) {
               try {
                 const targetT = state.viewStart + state.playhead;
@@ -1269,7 +1302,17 @@
               } catch (e) {}
             }
           },
-          onApiChange: (ev) => disableYouTubeCaptions(ev.target),
+          onApiChange: (ev) => {
+            disableYouTubeCaptions(ev.target);
+            enforceYouTubeQuality(ev.target, slotIdx);
+          },
+          onPlaybackQualityChange: (ev) => {
+            const cap = getYouTubeQualityConfig();
+            const curRank = YT_QUALITY_RANK[ev.data];
+            if (typeof curRank === 'number' && curRank > cap.rank) {
+              enforceYouTubeQuality(ev.target, slotIdx);
+            }
+          },
           onStateChange: (ev) => onYouTubeStateChange(slotIdx, ev.data),
           onError: (ev) => {
             setDriftBadge(slotIdx, `ERR ${ev.data}`, 'amber');
@@ -1277,6 +1320,62 @@
           }
         }
       });
+      requestAnimationFrame(() => updateYouTubeHostScale(slotIdx));
+    }
+
+    function updateYouTubeHostScale(slotIdx) {
+      const vp = document.getElementById(`viewport${slotIdx}`);
+      if (!vp) return;
+      const host = vp.querySelector('.yt-host');
+      if (!host) return;
+      const vpW = vp.clientWidth;
+      const vpH = vp.clientHeight;
+      if (vpW <= 0 || vpH <= 0) return;
+      const qCfg = getYouTubeQualityConfig();
+      host.style.width = `${qCfg.w}px`;
+      host.style.height = `${qCfg.h}px`;
+      host.style.transform = `scale(${vpW / qCfg.w}, ${vpH / qCfg.h})`;
+    }
+
+    function updateAllYouTubeHostScales() {
+      for (let i = 0; i < state.viewCount; i++) updateYouTubeHostScale(i);
+    }
+
+    function enforceYouTubeQuality(player, slotIdx = -1) {
+      if (slotIdx >= 0) updateYouTubeHostScale(slotIdx);
+      if (!player) return;
+      const q = YT_QUALITIES[state.ytQuality] ? state.ytQuality : 'medium';
+      const qCfg = YT_QUALITIES[q];
+      try { if (typeof player.setSize === 'function') player.setSize(qCfg.w, qCfg.h); } catch (e) {}
+      try { if (typeof player.setPlaybackQualityRange === 'function') player.setPlaybackQualityRange(q, q); } catch (e) {}
+      try { if (typeof player.setPlaybackQuality === 'function') player.setPlaybackQuality(q); } catch (e) {}
+    }
+
+    function setYouTubeQuality(q) {
+      const next = YT_QUALITIES[q] ? q : 'medium';
+      state.ytQuality = next;
+      const sel = document.getElementById('qualitySelect');
+      if (sel) sel.value = next;
+      saveLocal();
+      updateAllYouTubeHostScales();
+      const qCfg = YT_QUALITIES[next];
+      for (const i of getActiveYouTubeSlots()) {
+        const p = ytSync.players[i];
+        enforceYouTubeQuality(p, i);
+        // Nếu đang tạm dừng ở 1 frame, seek nhẹ lại để YouTube xả buffer cũ ở độ phân giải mới
+        try {
+          if (!state.isPlaying && typeof p.getPlayerState === 'function' && p.getPlayerState() === 2) {
+            const cur = p.getCurrentTime();
+            p.seekTo(cur, true);
+            p.pauseVideo();
+          }
+        } catch (e) {}
+      }
+      const activeCount = getActiveYouTubeSlots().length;
+      if (state.playbackMode === 'youtube_sync' && !state.isPlaying && activeCount) {
+        setSyncPill(`Sẵn sàng ${activeCount} máy · ${qCfg.label}`, 'emerald');
+      }
+      showToast(`Đã đặt độ phân giải ${qCfg.label} (tối đa 360p) — áp dụng từ đoạn nạp tiếp theo hoặc khi tua.`);
     }
 
     function disableYouTubeCaptions(player) {
@@ -1388,8 +1487,9 @@
 
     function onYouTubeStateChange(slotIdx, ytState) {
       if (state.playbackMode !== 'youtube_sync') return;
-      if (ytState === 1 && ytSync.players[slotIdx]) {
+      if ((ytState === 1 || ytState === 3) && ytSync.players[slotIdx]) {
         disableYouTubeCaptions(ytSync.players[slotIdx]);
+        enforceYouTubeQuality(ytSync.players[slotIdx], slotIdx);
       }
       const active = getActiveYouTubeSlots();
 
@@ -1733,6 +1833,7 @@
       updateMonitors();
       updateMuteButtons();
       renderQuickCutButtons();
+      requestAnimationFrame(updateAllYouTubeHostScales);
       const activeCount = getActiveYouTubeSlots().length;
       if (state.playbackMode === 'youtube_sync') {
         if (state.isPlaying && activeCount) setSyncPill(`● ĐỒNG BỘ ${activeCount} MÁY`, 'emerald');
@@ -2655,6 +2756,18 @@
           showToast('Đã chốt lại cả 3 máy tại ' + fmtTime(state.playhead, true));
         }
       });
+
+      const qSel = document.getElementById('qualitySelect');
+      if (qSel) {
+        qSel.value = state.ytQuality;
+        qSel.addEventListener('change', e => setYouTubeQuality(e.target.value));
+      }
+
+      if (typeof ResizeObserver !== 'undefined') {
+        const gridEl = document.getElementById('monitorGrid');
+        if (gridEl) new ResizeObserver(() => updateAllYouTubeHostScales()).observe(gridEl);
+      }
+      window.addEventListener('resize', updateAllYouTubeHostScales);
 
       document.getElementById('speedSelect').addEventListener('change', e => {
         state.playbackSpeed = Number(e.target.value);
