@@ -74,23 +74,14 @@
       overflow: hidden;
     }
     .viewport-16-9 > iframe,
-    .viewport-16-9 > video {
+    .viewport-16-9 > video,
+    .viewport-16-9 > .yt-host {
       position: absolute;
       inset: 0;
       width: 100%;
       height: 100%;
       border: 0;
       background: #000000;
-    }
-    .viewport-16-9 > .yt-host {
-      position: absolute;
-      top: 0;
-      left: 0;
-      width: 100%;
-      height: 100%;
-      border: 0;
-      background: #000000;
-      transform-origin: top left;
     }
     .viewport-16-9 > .vp-layer {
       position: absolute;
@@ -1220,7 +1211,6 @@
 
       ytSync.mountedVid[slotIdx] = vid;
       const startT = Math.floor(state.viewStart + state.playhead);
-      const qCfg = getYouTubeQualityConfig();
       const pv = {
         autoplay: 0,
         cc_load_policy: 0,
@@ -1240,8 +1230,6 @@
 
       ytSync.players[slotIdx] = new YT.Player(`ytMount${slotIdx}`, {
         videoId: vid,
-        width: qCfg.w,
-        height: qCfg.h,
         playerVars: pv,
         events: {
           onReady: (ev) => {
@@ -1290,33 +1278,11 @@
           }
         }
       });
-      requestAnimationFrame(() => updateYouTubeHostScale(slotIdx));
     }
 
-    function updateYouTubeHostScale(slotIdx) {
-      const vp = document.getElementById(`viewport${slotIdx}`);
-      if (!vp) return;
-      const host = vp.querySelector('.yt-host');
-      if (!host) return;
-      const vpW = vp.clientWidth;
-      const vpH = vp.clientHeight;
-      if (vpW <= 0 || vpH <= 0) return;
-      const qCfg = getYouTubeQualityConfig();
-      host.style.width = `${qCfg.w}px`;
-      host.style.height = `${qCfg.h}px`;
-      host.style.transform = `scale(${vpW / qCfg.w}, ${vpH / qCfg.h})`;
-    }
-
-    function updateAllYouTubeHostScales() {
-      for (let i = 0; i < state.viewCount; i++) updateYouTubeHostScale(i);
-    }
-
-    function enforceYouTubeQuality(player, slotIdx = -1) {
-      if (slotIdx >= 0) updateYouTubeHostScale(slotIdx);
+    function enforceYouTubeQuality(player) {
       if (!player) return;
       const q = YT_QUALITIES[state.ytQuality] ? state.ytQuality : 'medium';
-      const qCfg = YT_QUALITIES[q];
-      try { if (typeof player.setSize === 'function') player.setSize(qCfg.w, qCfg.h); } catch (e) {}
       try { if (typeof player.setPlaybackQualityRange === 'function') player.setPlaybackQualityRange(q, q); } catch (e) {}
       try { if (typeof player.setPlaybackQuality === 'function') player.setPlaybackQuality(q); } catch (e) {}
     }
@@ -1327,17 +1293,17 @@
       const sel = document.getElementById('qualitySelect');
       if (sel) sel.value = next;
       saveLocal();
-      updateAllYouTubeHostScales();
       const qCfg = YT_QUALITIES[next];
       for (const i of getActiveYouTubeSlots()) {
         const p = ytSync.players[i];
-        enforceYouTubeQuality(p, i);
-        // Nếu đang tạm dừng ở 1 frame, seek nhẹ lại để YouTube xả buffer cũ ở độ phân giải mới
+        enforceYouTubeQuality(p);
         try {
-          if (!state.isPlaying && typeof p.getPlayerState === 'function' && p.getPlayerState() === 2) {
-            const cur = p.getCurrentTime();
-            p.seekTo(cur, true);
-            p.pauseVideo();
+          const st = typeof p.getPlayerState === 'function' ? p.getPlayerState() : -1;
+          const cur = typeof p.getCurrentTime === 'function' ? p.getCurrentTime() : (state.viewStart + state.playhead);
+          if (st === 2 && typeof p.cueVideoById === 'function' && ytSync.mountedVid[i]) {
+            p.cueVideoById({ videoId: ytSync.mountedVid[i], startSeconds: cur, suggestedQuality: next });
+          } else if (st === 1 && typeof p.loadVideoById === 'function' && ytSync.mountedVid[i]) {
+            p.setPlaybackQuality(next);
           }
         } catch (e) {}
       }
@@ -1345,7 +1311,7 @@
       if (state.playbackMode === 'youtube_sync' && !state.isPlaying && activeCount) {
         setSyncPill(`Sẵn sàng ${activeCount} máy · ${qCfg.label}`, 'emerald');
       }
-      showToast(`Đã đặt độ phân giải ${qCfg.label} (tối đa 720p) — áp dụng từ đoạn nạp tiếp theo hoặc khi tua.`);
+      showToast(`Đã gửi yêu cầu độ phân giải ${qCfg.label} tới YouTube (tối đa 720p).`);
     }
 
     function disableYouTubeCaptions(player) {
@@ -1803,7 +1769,6 @@
       updateMonitors();
       updateMuteButtons();
       renderQuickCutButtons();
-      requestAnimationFrame(updateAllYouTubeHostScales);
       const activeCount = getActiveYouTubeSlots().length;
       if (state.playbackMode === 'youtube_sync') {
         if (state.isPlaying && activeCount) setSyncPill(`● ĐỒNG BỘ ${activeCount} MÁY`, 'emerald');
@@ -2732,12 +2697,6 @@
         qSel.value = state.ytQuality;
         qSel.addEventListener('change', e => setYouTubeQuality(e.target.value));
       }
-
-      if (typeof ResizeObserver !== 'undefined') {
-        const gridEl = document.getElementById('monitorGrid');
-        if (gridEl) new ResizeObserver(() => updateAllYouTubeHostScales()).observe(gridEl);
-      }
-      window.addEventListener('resize', updateAllYouTubeHostScales);
 
       document.getElementById('speedSelect').addEventListener('change', e => {
         state.playbackSpeed = Number(e.target.value);
