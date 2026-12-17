@@ -536,11 +536,11 @@
             </div>
             <div class="flex items-center gap-2">
               <span class="w-24 text-[11px] text-amber-400 font-semibold shrink-0">4. Pocket 3</span>
-              <input id="ytInput_pocket_3" type="text" placeholder="Dán link YouTube Pocket 3 khi up xong..." class="flex-1 px-2.5 py-1 rounded bg-nle-bg border border-nle-border font-mono text-[11px] text-white focus:outline-none focus:border-nle-cyan" />
+              <input id="ytInput_pocket_3" type="text" placeholder="https://youtu.be/..." class="flex-1 px-2.5 py-1 rounded bg-nle-bg border border-nle-border font-mono text-[11px] text-white focus:outline-none focus:border-nle-cyan" />
             </div>
             <div class="flex items-center gap-2">
               <span class="w-24 text-[11px] text-rose-400 font-semibold shrink-0">5. ZVE10</span>
-              <input id="ytInput_zve10" type="text" placeholder="Dán link YouTube ZVE10 khi up xong..." class="flex-1 px-2.5 py-1 rounded bg-nle-bg border border-nle-border font-mono text-[11px] text-white focus:outline-none focus:border-nle-cyan" />
+              <input id="ytInput_zve10" type="text" placeholder="https://youtu.be/..." class="flex-1 px-2.5 py-1 rounded bg-nle-bg border border-nle-border font-mono text-[11px] text-white focus:outline-none focus:border-nle-cyan" />
             </div>
           </div>
         </div>
@@ -596,8 +596,8 @@
       may_toan: 'LMBAW8kg2Oo',
       may_tien: 'oK9cBmndLYw',
       may_son:  '83RZ8ASDYh0',
-      pocket_3: '',
-      zve10:    ''
+      pocket_3: 'SIIteTp5170',
+      zve10:    'fvagUnYDfLM'
     };
 
     const CAMERAS = [
@@ -937,7 +937,11 @@
         if (Array.isArray(parsed.notes)) state.notes = parsed.notes;
         if (Array.isArray(parsed.slots) && parsed.slots.length === 3) state.slots = parsed.slots;
         if (parsed.ytVideoIds && typeof parsed.ytVideoIds === 'object') {
-          state.ytVideoIds = { ...DEFAULT_YT_IDS, ...parsed.ytVideoIds };
+          const merged = { ...DEFAULT_YT_IDS };
+          for (const [k, v] of Object.entries(parsed.ytVideoIds)) {
+            if (typeof v === 'string' && v.trim()) merged[k] = v.trim();
+          }
+          state.ytVideoIds = merged;
         }
         if (parsed.driveApiKey) state.driveApiKey = parsed.driveApiKey;
         if (typeof parsed.stallLock === 'boolean') state.stallLock = parsed.stallLock;
