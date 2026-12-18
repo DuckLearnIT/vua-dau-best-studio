@@ -134,6 +134,12 @@
       background: #ffffff;
       transform: scaleY(1.2);
     }
+    .cut-narrow .cut-resize-handle {
+      width: 4px;
+    }
+    .cut-narrow .cut-resize-handle::after {
+      display: none;
+    }
   </style>
 </head>
 <body class="h-screen flex flex-col bg-nle-bg text-[#e6e6e6] text-xs select-none overflow-hidden">
@@ -674,6 +680,21 @@
       return NOTE_TAG_BY_ID[tagId] || NOTE_TAGS[0];
     }
 
+    function healSplitTags(tags) {
+      const out = [];
+      for (let i = 0; i < tags.length; i++) {
+        const cur = String(tags[i] || '').trim();
+        const nxt = String(tags[i + 1] || '').trim();
+        if (cur.toLowerCase() === 'text' && nxt.toLowerCase() === 'meme') {
+          out.push('Text/Meme');
+          i++;
+        } else if (cur) {
+          out.push(cur);
+        }
+      }
+      return out.length ? [...new Set(out)] : ['SFX'];
+    }
+
     const state = {
       rawClips: PRELOADED_DATA.clips || [],
       rawTranscript: PRELOADED_DATA.transcript || [],
@@ -1071,7 +1092,9 @@
             let id = n.id || makeUid('note');
             if (seenNoteIds.has(id)) id = makeUid('note');
             seenNoteIds.add(id);
-            return { ...n, id, tags: Array.isArray(n.tags) && n.tags.length ? n.tags : ['SFX'] };
+            const rawTags = Array.isArray(n.tags) && n.tags.length ? n.tags : ['SFX'];
+            const healedTags = healSplitTags(rawTags);
+            return { ...n, id, tags: healedTags };
           });
         }
         if (parsed.viewCount === 3 || parsed.viewCount === 5) state.viewCount = parsed.viewCount;
@@ -2226,7 +2249,7 @@
     function renderNotesTrack() {
       const track = document.getElementById('notesTrack');
       if (!track) return;
-      const notes = getSceneNotes();
+      const notes = getSceneNotes().sort((a, b) => (a.start - b.start) || ((b.end - b.start) - (a.end - a.start)));
       const ghostHtml = `<div id="notesDropGhost" class="hidden absolute top-1 bottom-1 rounded-[4px] border-2 border-dashed pointer-events-none z-20 flex items-center px-2 overflow-hidden"></div>`;
       if (!notes.length) {
         track.innerHTML = `${ghostHtml}<div class="h-full flex items-center px-3 text-[11px] text-[#7c7c82] italic pointer-events-none">Kéo khối ghi chú (SFX, Slow-mo, Zoom...) thả vào đây — kéo 2 mép để chỉnh độ dài, nhấp đúp để nhập nội dung</div>`;
@@ -2235,17 +2258,18 @@
       track.innerHTML = ghostHtml + notes.map(n => {
         const st = getNoteStyle(n);
         const left = n.start * state.pxPerSec;
-        const width = Math.max(22, (n.end - n.start) * state.pxPerSec);
+        const width = Math.max(4, (n.end - n.start) * state.pxPerSec);
         const durSec = Math.max(0.1, n.end - n.start).toFixed(1);
-        const tagLabel = (n.tags && n.tags.length) ? n.tags.join('+') : 'SFX';
+        const tagLabel = (n.tags && n.tags.length) ? n.tags.join(' + ') : 'SFX';
         const fullText = n.text ? `[${tagLabel}] ${n.text}` : `[${tagLabel}]`;
         const compact = width < 72;
+        const narrow = width < 22;
         return `
-          <div data-note-id="${n.id}" class="note-timeline-block group absolute top-1 bottom-1 rounded-[4px] flex items-center overflow-hidden cursor-grab active:cursor-grabbing shadow-sm border border-white/20 select-none"
-               style="left:${left}px; width:${width}px; background:${st.border}; color:#fff;" title="${escapeHtml(fullText)} · ${fmtTime(n.start)}–${fmtTime(n.end)} (${durSec}s) — Kéo để dời/chỉnh độ dài, nhấp đúp để sửa chữ">
+          <div data-note-id="${n.id}" class="note-timeline-block ${narrow ? 'cut-narrow' : ''} group absolute top-1 bottom-1 rounded-[3px] flex items-center overflow-hidden cursor-grab active:cursor-grabbing shadow-sm border border-white/25 select-none"
+               style="left:${left}px; width:${width}px; background:${st.border}; color:#fff;" title="${escapeHtml(fullText)} · ${fmtTime(n.start, true)}–${fmtTime(n.end, true)} (${durSec}s) — Kéo để dời/chỉnh độ dài, nhấp đúp để sửa chữ">
             <div data-note-resize-left="${n.id}" class="cut-resize-handle left-0" title="Kéo mép trái để chỉnh mốc bắt đầu"></div>
-            <div class="flex-1 min-w-0 px-2.5 flex items-center justify-between gap-1 pointer-events-none">
-              <span class="text-[10px] font-semibold truncate drop-shadow">${compact ? escapeHtml(tagLabel) : `${escapeHtml(fullText)} · ${durSec}s`}</span>
+            <div class="flex-1 min-w-0 ${narrow ? 'px-0.5' : 'px-2.5'} flex items-center justify-between gap-1 pointer-events-none">
+              ${width >= 18 ? `<span class="text-[10px] font-semibold truncate drop-shadow">${compact ? escapeHtml(tagLabel) : `${escapeHtml(fullText)} · ${durSec}s`}</span>` : ''}
               ${width >= 54 ? `<button data-del-note-track="${n.id}" type="button" class="pointer-events-auto opacity-70 hover:opacity-100 hover:bg-black/25 rounded px-1 text-white text-xs leading-none shrink-0" title="Xóa ghi chú">×</button>` : ''}
             </div>
             <div data-note-resize-right="${n.id}" class="cut-resize-handle right-0" title="Kéo mép phải để chỉnh mốc kết thúc"></div>
@@ -2264,15 +2288,16 @@
       track.innerHTML = ghostHtml + cuts.map(c => {
         const cam = CAM_BY_ID[c.camId] || CAMERAS[0];
         const left = c.start * state.pxPerSec;
-        const width = Math.max(22, (c.end - c.start) * state.pxPerSec);
+        const width = Math.max(4, (c.end - c.start) * state.pxPerSec);
         const durSec = (c.end - c.start).toFixed(1);
         const compact = width < 72;
+        const narrow = width < 22;
         return `
-          <div data-cut-id="${c.id}" class="program-cut-block group absolute top-1 bottom-1 rounded-[4px] flex items-center overflow-hidden cursor-grab active:cursor-grabbing shadow-sm border border-white/20 select-none"
-               style="left:${left}px; width:${width}px; background:${cam.border}; color:#fff;" title="${escapeHtml(cam.label)} · ${fmtTime(c.start)}–${fmtTime(c.end)} (${durSec}s) — Kéo giữa để dời, kéo 2 mép để chỉnh độ dài">
+          <div data-cut-id="${c.id}" class="program-cut-block ${narrow ? 'cut-narrow' : ''} group absolute top-1 bottom-1 rounded-[3px] flex items-center overflow-hidden cursor-grab active:cursor-grabbing shadow-sm border border-white/25 select-none"
+               style="left:${left}px; width:${width}px; background:${cam.border}; color:#fff;" title="${escapeHtml(cam.label)} · ${fmtTime(c.start, true)}–${fmtTime(c.end, true)} (${durSec}s) — Kéo giữa để dời, kéo 2 mép để chỉnh độ dài">
             <div data-resize-left="${c.id}" class="cut-resize-handle left-0" title="Kéo mép trái để chỉnh mốc bắt đầu"></div>
-            <div class="flex-1 min-w-0 px-2.5 flex items-center justify-between gap-1 pointer-events-none">
-              <span class="text-[10.5px] font-semibold truncate drop-shadow">${compact ? escapeHtml(cam.short) : `${escapeHtml(cam.short)} · ${fmtTime(c.start)}–${fmtTime(c.end)} (${durSec}s)`}</span>
+            <div class="flex-1 min-w-0 ${narrow ? 'px-0.5' : 'px-2.5'} flex items-center justify-between gap-1 pointer-events-none">
+              ${width >= 18 ? `<span class="text-[10.5px] font-semibold truncate drop-shadow">${compact ? escapeHtml(cam.short) : `${escapeHtml(cam.short)} · ${fmtTime(c.start, true)}–${fmtTime(c.end, true)} (${durSec}s)`}</span>` : ''}
               ${width >= 54 ? `<button data-del-cut="${c.id}" type="button" class="pointer-events-auto opacity-70 hover:opacity-100 hover:bg-black/25 rounded px-1 text-white text-xs leading-none shrink-0" title="Xóa khối">×</button>` : ''}
             </div>
             <div data-resize-right="${c.id}" class="cut-resize-handle right-0" title="Kéo mép phải để chỉnh mốc kết thúc"></div>
@@ -2704,8 +2729,8 @@
             return {
               'STT': i + 1,
               'Cảnh': safeExcelCell(c.sceneKey === 'ALL' ? 'Toàn bộ (Gapless)' : c.sceneKey),
-              'Bắt đầu': fmtTime(c.start),
-              'Kết thúc': fmtTime(c.end),
+              'Bắt đầu': fmtTime(c.start, true),
+              'Kết thúc': fmtTime(c.end, true),
               'Thời lượng (s)': Number((c.end - c.start).toFixed(1)),
               'Góc máy chọn': safeExcelCell(cam.label),
               'File Clip nguồn': safeExcelCell(clipNames),
@@ -2726,7 +2751,7 @@
 
         const wb = XLSX.utils.book_new();
         const ws1 = XLSX.utils.json_to_sheet(safeCutSheet);
-        ws1['!cols'] = [{ wch: 5 }, { wch: 18 }, { wch: 10 }, { wch: 10 }, { wch: 14 }, { wch: 24 }, { wch: 22 }, { wch: 50 }, { wch: 30 }, { wch: 38 }];
+        ws1['!cols'] = [{ wch: 5 }, { wch: 18 }, { wch: 12 }, { wch: 12 }, { wch: 14 }, { wch: 24 }, { wch: 22 }, { wch: 50 }, { wch: 30 }, { wch: 38 }];
         XLSX.utils.book_append_sheet(wb, ws1, 'Kich_Ban_Dung');
 
         const noteRows = state.notes
@@ -2735,14 +2760,14 @@
           .map((n, i) => ({
             'STT': i + 1,
             'Cảnh': safeExcelCell(n.sceneKey === 'ALL' ? 'Toàn bộ (Gapless)' : n.sceneKey),
-            'Bắt đầu': fmtTime(n.start),
-            'Kết thúc': fmtTime(n.end),
+            'Bắt đầu': fmtTime(n.start, true),
+            'Kết thúc': fmtTime(n.end, true),
             'Thời lượng (s)': Number((n.end - n.start).toFixed(1)),
             'Hiệu ứng / Tag': safeExcelCell((n.tags || []).join(', ')),
             'Nội dung ghi chú': safeExcelCell(n.text)
           }));
         const ws2 = XLSX.utils.json_to_sheet(noteRows.length ? noteRows : [{ 'Thông báo': 'Chưa có ghi chú hậu kỳ.' }]);
-        ws2['!cols'] = [{ wch: 5 }, { wch: 18 }, { wch: 10 }, { wch: 10 }, { wch: 14 }, { wch: 22 }, { wch: 52 }];
+        ws2['!cols'] = [{ wch: 5 }, { wch: 18 }, { wch: 12 }, { wch: 12 }, { wch: 14 }, { wch: 22 }, { wch: 52 }];
         XLSX.utils.book_append_sheet(wb, ws2, 'Ghi_Chu_Hau_Ky');
 
         const clipRows = state.rawClips.map((c, i) => ({
@@ -2876,14 +2901,17 @@
     function resolveImportNoteTags(val) {
       const raw = String(val || '').trim();
       if (!raw) return ['SFX'];
-      const parts = raw.split(/[,+/;|]+/).map(p => p.trim()).filter(Boolean);
+      // Match full tag first (e.g. "Text/Meme") before splitting on separators (do NOT split on '/')
+      const direct = NOTE_TAGS.find(t => normImportKey(t.id) === normImportKey(raw) || normImportKey(t.label) === normImportKey(raw));
+      if (direct) return [direct.id];
+      const parts = raw.split(/[,+;|]+/).map(p => p.trim()).filter(Boolean);
       const out = [];
       for (const p of parts) {
         const np = normImportKey(p);
         const hit = NOTE_TAGS.find(t => normImportKey(t.id) === np || normImportKey(t.label) === np);
         out.push(hit ? hit.id : p);
       }
-      return out.length ? [...new Set(out)] : ['SFX'];
+      return healSplitTags(out);
     }
 
     function getSceneDurationByKey(sceneKey) {
@@ -2934,11 +2962,13 @@
         if (cutSheetObj) {
           const rows = readSheetRows(cutSheetObj.name);
           for (const r of rows) {
-            const s = parseExcelTime(pickImportCol(r, ['bat dau', 'start', 'tu moc', 'tu', 'in', 'from', 'begin']));
-            let en = parseExcelTime(pickImportCol(r, ['ket thuc', 'end', 'den moc', 'den', 'out', 'to', 'finish']));
+            const rawStart = pickImportCol(r, ['bat dau', 'start', 'tu moc', 'tu', 'in', 'from', 'begin']);
+            const rawEnd = pickImportCol(r, ['ket thuc', 'end', 'den moc', 'den', 'out', 'to', 'finish']);
+            const s = parseExcelTime(rawStart);
+            let en = parseExcelTime(rawEnd);
             const durCol = parseExcelTime(pickImportCol(r, ['thoi luong s', 'thoi luong', 'duration', 'dur']));
             if (s === null) continue;
-            if (en === null && durCol !== null && durCol > 0) en = Math.round((s + durCol) * 10) / 10;
+            if ((en === null || en <= s + 0.05) && durCol !== null && durCol > 0) en = Math.round((s + durCol) * 10) / 10;
             if (en === null || en <= s + 0.05) continue;
 
             const camVal = pickImportCol(r, ['goc may chon', 'goc may', 'camera', 'cam', 'may', 'angle', 'goc']);
@@ -2965,11 +2995,16 @@
         if (noteSheetObj) {
           const rows = readSheetRows(noteSheetObj.name);
           for (const r of rows) {
-            const s = parseExcelTime(pickImportCol(r, ['bat dau', 'start', 'tu moc', 'tu', 'in', 'from']));
-            let en = parseExcelTime(pickImportCol(r, ['ket thuc', 'end', 'den moc', 'den', 'out', 'to']));
+            const rawStart = pickImportCol(r, ['bat dau', 'start', 'tu moc', 'tu', 'in', 'from']);
+            const rawEnd = pickImportCol(r, ['ket thuc', 'end', 'den moc', 'den', 'out', 'to']);
+            const s = parseExcelTime(rawStart);
+            let en = parseExcelTime(rawEnd);
             const durCol = parseExcelTime(pickImportCol(r, ['thoi luong s', 'thoi luong', 'duration', 'dur']));
             if (s === null) continue;
-            if (en === null) en = (durCol !== null && durCol > 0) ? Math.round((s + durCol) * 10) / 10 : Math.round((s + 3) * 10) / 10;
+            const hasDecimal = String(rawStart || '').includes('.') || String(rawEnd || '').includes('.');
+            if (en === null || (!hasDecimal && durCol !== null && durCol > 0)) {
+              en = (durCol !== null && durCol > 0) ? Math.round((s + durCol) * 10) / 10 : Math.round((s + 3) * 10) / 10;
+            }
             if (en <= s + 0.05) en = s + 0.5;
 
             const tagsVal = pickImportCol(r, ['hieu ung tag', 'hieu ung', 'tags', 'tag', 'loai', 'type']);
