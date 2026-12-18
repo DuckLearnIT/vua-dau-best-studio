@@ -162,6 +162,11 @@
             <i data-lucide="settings" class="w-3 h-3 text-nle-muted"></i>
             <span class="hidden md:inline">Cài đặt</span>
           </button>
+          <label for="excelImportInput" id="btnImportExcel" class="cursor-pointer inline-flex items-center gap-1 px-2 py-0.5 rounded bg-nle-surface hover:bg-nle-hover border border-nle-border text-[#e6e6e6] transition text-[11px] font-medium" title="Nhập kịch bản từ file Excel (.xlsx, .xls, .csv) lên timeline">
+            <i data-lucide="upload" class="w-3 h-3 text-nle-cyan"></i>
+            <span class="hidden sm:inline">Nhập Excel</span>
+          </label>
+          <input id="excelImportInput" type="file" accept=".xlsx,.xls,.csv" class="hidden" />
           <button id="btnExportExcel" type="button" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded bg-nle-cyan hover:bg-[#00d8e0] text-[#0d1414] transition text-[11px] font-bold">
             <i data-lucide="download" class="w-3 h-3"></i>
             <span>Xuất Excel</span>
@@ -442,6 +447,7 @@
           <span id="scriptSummaryText" class="text-nle-muted font-mono">0 đoạn cắt</span>
           <div class="flex items-center gap-1.5">
             <button id="btnSplitCurrentCut" type="button" class="px-2 py-0.5 rounded bg-nle-surface hover:bg-nle-hover border border-nle-border text-[#d4d4d4] transition" title="Cắt đôi đoạn hiện tại tại vị trí playhead">Cắt đôi</button>
+            <label for="excelImportInput" class="cursor-pointer px-2 py-0.5 rounded bg-nle-cyan/15 hover:bg-nle-cyan/30 border border-nle-cyan/40 text-nle-cyan font-semibold transition" title="Nhập file Excel (.xlsx, .xls, .csv) lên timeline">Nhập .xlsx</label>
             <button id="btnExportExcelInline" type="button" class="px-2 py-0.5 rounded bg-emerald-600/25 hover:bg-emerald-600/40 border border-emerald-500/40 text-emerald-300 font-semibold transition">Xuất .xlsx</button>
           </div>
         </div>
@@ -2755,6 +2761,254 @@
       }
     }
 
+    // === EXCEL IMPORT (.XLSX / .XLS / .CSV -> TIMELINE) ===
+    function normImportKey(str) {
+      return String(str || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[đĐ]/g, 'd')
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, ' ')
+        .trim();
+    }
+
+    function normalizeRowKeys(row) {
+      const out = {};
+      for (const [k, v] of Object.entries(row || {})) {
+        const nk = normImportKey(k);
+        if (nk && !(nk in out)) out[nk] = v;
+      }
+      return out;
+    }
+
+    function pickImportCol(rowNorm, aliases) {
+      for (const a of aliases) {
+        if (a in rowNorm && String(rowNorm[a] ?? '').trim() !== '') return rowNorm[a];
+      }
+      const keys = Object.keys(rowNorm);
+      for (const a of aliases) {
+        const hit = keys.find(k => k.includes(a) && String(rowNorm[k] ?? '').trim() !== '');
+        if (hit) return rowNorm[hit];
+      }
+      return '';
+    }
+
+    function parseExcelTime(val) {
+      if (val === null || val === undefined) return null;
+      if (typeof val === 'number' && !isNaN(val)) {
+        if (val > 0 && val < 1) return Math.round(val * 86400 * 10) / 10;
+        return Math.max(0, Math.round(val * 10) / 10);
+      }
+      let s = String(val).trim();
+      if (!s) return null;
+      // Strip trailing unit 's' (e.g. "12.5s") and AM/PM from Excel time formats
+      s = s.replace(/\s*(am|pm)$/i, '').replace(/s$/i, '').replace(',', '.').trim();
+      if (/^\d+(\.\d+)?$/.test(s)) return Math.round(Number(s) * 10) / 10;
+      const parts = s.split(':').map(p => Number(p.trim()));
+      if (parts.length >= 2 && parts.length <= 3 && parts.every(n => !isNaN(n) && n >= 0)) {
+        const sec = parts.length === 3
+          ? parts[0] * 3600 + parts[1] * 60 + parts[2]
+          : parts[0] * 60 + parts[1];
+        return Math.round(sec * 10) / 10;
+      }
+      return null;
+    }
+
+    function resolveImportCameraId(val) {
+      const raw = String(val || '').trim();
+      if (!raw) return null;
+      if (CAM_BY_ID[raw]) return raw;
+      const nk = normImportKey(raw);
+      for (const cam of CAMERAS) {
+        if (normImportKey(cam.id) === nk || normImportKey(cam.short) === nk || normImportKey(cam.label) === nk || normImportKey(cam.track) === nk) {
+          return cam.id;
+        }
+      }
+      if (/^[1-5]$/.test(nk)) {
+        const idx = Number(nk) - 1;
+        return state.slots[idx] || (CAMERAS[idx] && CAMERAS[idx].id) || 'may_toan';
+      }
+      if (nk.includes('toan') || nk.includes('giua') || nk.includes('wide') || nk.includes('master')) return 'may_toan';
+      if (nk.includes('tien') || nk.includes('trai') || nk.includes('left')) return 'may_tien';
+      if (nk.includes('son') || nk.includes('phai') || nk.includes('right')) return 'may_son';
+      if (nk.includes('pocket') || nk.includes('dji') || nk.includes('osmo') || nk === 'p3') return 'pocket_3';
+      if (nk.includes('zve') || nk.includes('zv e') || nk.includes('bts') || nk.includes('can')) return 'zve10';
+      return 'may_toan';
+    }
+
+    function resolveImportSceneKey(val) {
+      const raw = String(val || '').trim();
+      if (!raw) return 'ALL';
+      const nk = normImportKey(raw);
+      if (!nk || nk === 'all' || nk.includes('toan bo') || nk.includes('gapless')) return 'ALL';
+      const hit = state.scenes.find(sc => {
+        const sk = normImportKey(sc.key);
+        return sk === nk || sk === normImportKey(raw + '.mp4') || sk.replace(/\s*mp4$/, '') === nk.replace(/\s*mp4$/, '');
+      });
+      return hit ? hit.key : 'ALL';
+    }
+
+    function resolveImportNoteTags(val) {
+      const raw = String(val || '').trim();
+      if (!raw) return ['SFX'];
+      const parts = raw.split(/[,+/;|]+/).map(p => p.trim()).filter(Boolean);
+      const out = [];
+      for (const p of parts) {
+        const np = normImportKey(p);
+        const hit = NOTE_TAGS.find(t => normImportKey(t.id) === np || normImportKey(t.label) === np);
+        out.push(hit ? hit.id : p);
+      }
+      return out.length ? [...new Set(out)] : ['SFX'];
+    }
+
+    function getSceneDurationByKey(sceneKey) {
+      const sc = state.scenes.find(s => s.key === sceneKey);
+      return sc ? Math.max(1, sc.dur) : Math.max(1, state.gaplessTotalSec);
+    }
+
+    async function importExcelWorkbook(file) {
+      if (!file) return;
+      try {
+        const hasXlsx = await ensureXlsxLib();
+        if (!hasXlsx) {
+          showToast('Không tải được thư viện đọc Excel (kiểm tra kết nối mạng).');
+          return;
+        }
+        const buf = await file.arrayBuffer();
+        const isCsv = /\.csv$/i.test(file.name);
+        const wb = isCsv
+          ? XLSX.read(new TextDecoder('utf-8').decode(buf), { type: 'string' })
+          : XLSX.read(new Uint8Array(buf), { type: 'array' });
+
+        if (!wb.SheetNames || !wb.SheetNames.length) {
+          showToast('File Excel không có sheet nào.');
+          return;
+        }
+
+        const readSheetRows = (name) => {
+          const ws = wb.Sheets[name];
+          if (!ws) return [];
+          return XLSX.utils.sheet_to_json(ws, { defval: '', raw: false }).map(normalizeRowKeys);
+        };
+
+        const sheetNorms = wb.SheetNames.map(name => ({ name, nk: normImportKey(name) }));
+        let cutSheetObj = sheetNorms.find(s => s.nk.includes('kich ban') || s.nk.includes('script') || s.nk.includes('cut') || s.nk.includes('dung'));
+        let noteSheetObj = sheetNorms.find(s => s.nk.includes('ghi chu') || s.nk.includes('hau ky') || s.nk.includes('note') || s.nk.includes('sfx'));
+
+        if (!cutSheetObj && !noteSheetObj) {
+          // Single custom sheet or CSV: sniff headers
+          const firstRows = readSheetRows(wb.SheetNames[0]);
+          const hdrs = firstRows.length ? Object.keys(firstRows[0]) : [];
+          const looksLikeNotes = hdrs.some(h => h.includes('hieu ung') || h.includes('tag') || h.includes('noi dung ghi chu'))
+            && !hdrs.some(h => h.includes('goc may') || h.includes('camera'));
+          if (looksLikeNotes) noteSheetObj = sheetNorms[0];
+          else cutSheetObj = sheetNorms[0];
+        }
+
+        const importedCuts = [];
+        if (cutSheetObj) {
+          const rows = readSheetRows(cutSheetObj.name);
+          for (const r of rows) {
+            const s = parseExcelTime(pickImportCol(r, ['bat dau', 'start', 'tu moc', 'tu', 'in', 'from', 'begin']));
+            let en = parseExcelTime(pickImportCol(r, ['ket thuc', 'end', 'den moc', 'den', 'out', 'to', 'finish']));
+            const durCol = parseExcelTime(pickImportCol(r, ['thoi luong s', 'thoi luong', 'duration', 'dur']));
+            if (s === null) continue;
+            if (en === null && durCol !== null && durCol > 0) en = Math.round((s + durCol) * 10) / 10;
+            if (en === null || en <= s + 0.05) continue;
+
+            const camVal = pickImportCol(r, ['goc may chon', 'goc may', 'camera', 'cam', 'may', 'angle', 'goc']);
+            const noteVal = String((('ghi chu doan cat' in r) ? r['ghi chu doan cat'] : pickImportCol(r, ['ghi chu dung', 'ghi chu', 'note', 'comment', 'mo ta'])) || '').trim();
+            const camId = resolveImportCameraId(camVal);
+            if (!camId && !noteVal) continue;
+
+            const sceneKey = resolveImportSceneKey(pickImportCol(r, ['canh', 'scene', 'scenekey', 'master']));
+            const maxDur = getSceneDurationByKey(sceneKey);
+            const cs = Math.max(0, Math.min(maxDur - 0.2, s));
+            const ce = Math.max(cs + 0.2, Math.min(maxDur, en));
+            importedCuts.push({
+              id: makeUid('cut'),
+              sceneKey,
+              start: cs,
+              end: ce,
+              camId: camId || 'may_toan',
+              note: noteVal
+            });
+          }
+        }
+
+        const importedNotes = [];
+        if (noteSheetObj) {
+          const rows = readSheetRows(noteSheetObj.name);
+          for (const r of rows) {
+            const s = parseExcelTime(pickImportCol(r, ['bat dau', 'start', 'tu moc', 'tu', 'in', 'from']));
+            let en = parseExcelTime(pickImportCol(r, ['ket thuc', 'end', 'den moc', 'den', 'out', 'to']));
+            const durCol = parseExcelTime(pickImportCol(r, ['thoi luong s', 'thoi luong', 'duration', 'dur']));
+            if (s === null) continue;
+            if (en === null) en = (durCol !== null && durCol > 0) ? Math.round((s + durCol) * 10) / 10 : Math.round((s + 3) * 10) / 10;
+            if (en <= s + 0.05) en = s + 0.5;
+
+            const tagsVal = pickImportCol(r, ['hieu ung tag', 'hieu ung', 'tags', 'tag', 'loai', 'type']);
+            const textVal = String(pickImportCol(r, ['noi dung ghi chu', 'noi dung', 'ghi chu', 'text', 'note', 'content', 'mo ta']) || '').trim();
+            if (!tagsVal && !textVal) continue;
+
+            const sceneKey = resolveImportSceneKey(pickImportCol(r, ['canh', 'scene', 'scenekey']));
+            const maxDur = getSceneDurationByKey(sceneKey);
+            const ns = Math.max(0, Math.min(maxDur - 0.2, s));
+            const ne = Math.max(ns + 0.2, Math.min(maxDur, en));
+            importedNotes.push({
+              id: makeUid('note'),
+              sceneKey,
+              start: ns,
+              end: ne,
+              tags: resolveImportNoteTags(tagsVal),
+              text: textVal
+            });
+          }
+        }
+
+        if (!importedCuts.length && !importedNotes.length) {
+          showToast('Không tìm thấy dòng hợp lệ. Cần các cột: Bắt đầu, Kết thúc, Góc máy (hoặc Ghi chú).');
+          return;
+        }
+
+        pushScriptHistory();
+        if (importedCuts.length) {
+          // Sort cleanly per scene
+          importedCuts.sort((a, b) => a.sceneKey.localeCompare(b.sceneKey) || a.start - b.start);
+          state.scriptCuts = importedCuts;
+        }
+        if (importedNotes.length) {
+          importedNotes.sort((a, b) => a.sceneKey.localeCompare(b.sceneKey) || a.start - b.start);
+          state.notes = importedNotes;
+        }
+        saveLocal();
+
+        const firstItem = importedCuts[0] || importedNotes[0];
+        if (firstItem && firstItem.sceneKey && firstItem.sceneKey !== state.activeSceneKey) {
+          const scSel = document.getElementById('sceneSelect');
+          if (scSel) scSel.value = firstItem.sceneKey;
+          selectScene(firstItem.sceneKey);
+        } else {
+          renderAll();
+        }
+
+        if (importedCuts.length) {
+          document.querySelector('[data-tab="script"]')?.click();
+        } else {
+          document.querySelector('[data-tab="notes"]')?.click();
+        }
+
+        const firstStart = firstItem ? firstItem.start : 0;
+        timelineAutoFollow = true;
+        updateFollowButtonUI();
+        scrollTimelineTo(firstStart * state.pxPerSec - 100);
+        showToast(`Đã nhập ${importedCuts.length} đoạn cắt & ${importedNotes.length} ghi chú từ ${file.name} (Ctrl+Z để hoàn tác).`);
+      } catch (err) {
+        console.error('Excel import failed:', err);
+        showToast('Lỗi nhập Excel: ' + (err && err.message ? err.message : 'không đọc được file'));
+      }
+    }
+
     // === EVENTS ===
     function bindEvents() {
       document.getElementById('sceneSelect').addEventListener('change', e => selectScene(e.target.value));
@@ -3831,6 +4085,14 @@
       });
 
       document.getElementById('btnExportExcel').addEventListener('click', exportExcelWorkbook);
+      const excelInp = document.getElementById('excelImportInput');
+      if (excelInp) {
+        excelInp.addEventListener('change', e => {
+          const file = e.target.files && e.target.files[0];
+          if (file) importExcelWorkbook(file);
+          e.target.value = '';
+        });
+      }
 
       window.addEventListener('keydown', e => {
         const ae = document.activeElement;
