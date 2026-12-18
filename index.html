@@ -472,6 +472,10 @@
 
       <!-- Zoom Controls (CapCut Right Side) -->
       <div class="flex items-center gap-2">
+        <button id="btnFollowPlayhead" type="button" class="hidden inline-flex items-center gap-1 px-2 py-0.5 rounded bg-nle-cyan/20 hover:bg-nle-cyan/35 border border-nle-cyan/50 text-nle-cyan text-[10.5px] font-semibold transition" title="Cuộn timeline quay về vị trí playhead đang phát">
+          <i data-lucide="locate-fixed" class="w-3 h-3"></i>
+          <span>Về Playhead</span>
+        </button>
         <button id="btnZoomFit" type="button" class="text-[11px] text-nle-muted hover:text-white transition px-1.5 py-0.5 rounded hover:bg-nle-hover">Toàn cảnh</button>
         <i data-lucide="zoom-out" class="w-3.5 h-3.5 text-nle-muted"></i>
         <input id="zoomSlider" type="range" min="0.2" max="20" step="0.2" value="0.8" class="w-24 accent-[#00c4cc] cursor-pointer" />
@@ -499,7 +503,7 @@
     <div class="flex-1 flex min-h-0 overflow-y-auto overflow-x-hidden">
       <!-- Premiere / CapCut Track Header Column -->
       <div id="trackHeaders" class="w-[154px] shrink-0 bg-[#1a1a1a] border-r border-nle-border flex flex-col min-h-full h-max">
-        <div class="h-7 px-3 border-b border-nle-border flex items-center text-[10px] font-mono text-nle-muted uppercase">TIMELINE</div>
+        <div class="h-8 px-3 border-b border-nle-border bg-[#1a1a1a] sticky top-0 z-20 flex items-center text-[10px] font-mono text-nle-muted uppercase">TIMELINE</div>
         <div class="h-11 px-2.5 border-b border-nle-border flex items-center justify-between bg-nle-cyan/[0.07]">
           <div class="flex items-center gap-1.5 min-w-0">
             <span class="px-1 py-0.2 rounded-sm bg-nle-cyan text-[#0a1414] font-mono text-[9px] font-bold">CUT</span>
@@ -519,18 +523,19 @@
       <!-- Scrollable Tracks Canvas -->
       <div id="timelineScroll" class="flex-1 timeline-scroll bg-[#141414] min-h-full h-max">
         <div id="timelineCanvas" class="relative min-h-full">
-          <!-- Draggable Ruler -->
-          <div id="timeRuler" class="h-7 border-b border-nle-border bg-[#1a1a1a] relative cursor-ew-resize touch-none"></div>
+          <!-- Draggable Ruler (CapCut / Premiere Timecode Bar) -->
+          <div id="timeRuler" class="h-8 border-b border-nle-border bg-[#1a1a1a] sticky top-0 z-20 relative cursor-ew-resize touch-none overflow-hidden"></div>
           <!-- Program Cut Track -->
           <div id="programTrack" class="h-11 border-b border-nle-border bg-nle-cyan/[0.03] relative touch-none transition-colors"></div>
           <!-- Post-Production Notes Track -->
           <div id="notesTrack" class="h-10 border-b border-nle-border bg-amber-500/[0.03] relative touch-none transition-colors"></div>
           <!-- 5 Camera Video Layers -->
           <div id="cameraTrackRows" class="relative"></div>
-          <!-- CapCut White Playhead -->
+          <!-- CapCut White Playhead with Live Timecode Pill -->
           <div id="playheadLine" class="absolute top-0 bottom-0 w-[1.5px] bg-white pointer-events-none z-30" style="left: 0px;">
-            <div id="playheadHandle" class="w-5 h-7 -ml-[9.5px] flex justify-center pointer-events-auto cursor-ew-resize touch-none" title="Kéo để tua">
-              <div class="w-3 h-4 bg-white rounded-b-sm shadow"></div>
+            <div id="playheadHandle" class="sticky top-0 -ml-[24px] w-[49px] pt-0.5 flex flex-col items-center pointer-events-auto cursor-ew-resize touch-none" title="Kéo để tua">
+              <span id="playheadTimeBadge" class="px-1.5 py-[1px] rounded bg-nle-cyan text-[#081212] font-mono text-[9.5px] font-bold leading-tight shadow whitespace-nowrap">00:00</span>
+              <div class="w-0 h-0 border-l-[4px] border-r-[4px] border-t-[5px] border-l-transparent border-r-transparent border-t-nle-cyan"></div>
             </div>
           </div>
         </div>
@@ -750,6 +755,21 @@
     let noteDrag = null;
     let suppressProgramClickUntil = 0;
     let suppressNotesClickUntil = 0;
+    let timelineAutoFollow = true;
+    let isProgrammaticScroll = false;
+
+    function updateFollowButtonUI() {
+      const btn = document.getElementById('btnFollowPlayhead');
+      if (btn) btn.classList.toggle('hidden', timelineAutoFollow);
+    }
+
+    function scrollTimelineTo(leftPx) {
+      const scroller = document.getElementById('timelineScroll');
+      if (!scroller) return;
+      isProgrammaticScroll = true;
+      scroller.scrollLeft = Math.max(0, leftPx);
+      requestAnimationFrame(() => { isProgrammaticScroll = false; });
+    }
 
     function getDefaultBlockDuration() {
       const dur = Math.max(5, state.viewEnd - state.viewStart);
@@ -2108,22 +2128,35 @@
       document.getElementById('timelineCanvas').style.width = `${totalWidth}px`;
 
       const ruler = document.getElementById('timeRuler');
-      let step = 10;
-      if (state.pxPerSec < 0.4) step = 600;
-      else if (state.pxPerSec < 1) step = 300;
-      else if (state.pxPerSec < 2.5) step = 60;
-      else if (state.pxPerSec < 6) step = 30;
-      else if (state.pxPerSec >= 14) step = 5;
+      const majorCandidates = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1200];
+      let step = majorCandidates.find(c => c * state.pxPerSec >= 85) || 1200;
+      let subDivs = 5;
+      if (step === 60 || step === 30 || step === 120 || step === 600 || step === 1200) subDivs = 6;
+      else if (step === 2 || step === 120) subDivs = 4;
+      else if (step === 15) subDivs = 3;
+      const minorStep = step / subDivs;
 
       let ticksHtml = '';
-      for (let s = 0; s <= dur; s += step) {
+      for (let s = 0; s <= dur + 0.001; s += step) {
         const left = s * state.pxPerSec;
-        ticksHtml += `<div class="absolute top-0 bottom-0 border-l border-[#333] pl-1 pt-1 text-[10px] font-mono text-[#7c7c82] pointer-events-none" style="left:${left}px;">${fmtTime(s)}</div>`;
+        ticksHtml += `
+          <div class="absolute top-0 bottom-0 pointer-events-none" style="left:${left}px;">
+            <div class="absolute bottom-0 left-0 w-px h-3.5 bg-[#5a5a60]"></div>
+            <span class="absolute top-1 left-1 text-[10px] font-mono text-[#b4b4ba] whitespace-nowrap leading-none">${fmtTime(s)}</span>
+          </div>`;
+        if (minorStep * state.pxPerSec >= 10) {
+          for (let k = 1; k < subDivs; k++) {
+            const ms = s + k * minorStep;
+            if (ms > dur) break;
+            const isHalf = (subDivs % 2 === 0 && k === subDivs / 2);
+            ticksHtml += `<div class="absolute bottom-0 w-px ${isHalf ? 'h-2.5 bg-[#45454c]' : 'h-1.5 bg-[#333338]'} pointer-events-none" style="left:${ms * state.pxPerSec}px;"></div>`;
+          }
+        }
       }
       state.notes.filter(n => n.sceneKey === state.activeSceneKey).forEach(n => {
         const left = n.start * state.pxPerSec;
         const width = Math.max(6, (n.end - n.start) * state.pxPerSec);
-        ticksHtml += `<div class="absolute bottom-0 h-1.5 bg-amber-400 rounded-sm pointer-events-none" style="left:${left}px; width:${width}px;" title="${escapeHtml(n.tags.join(', ') + ': ' + n.text)}"></div>`;
+        ticksHtml += `<div class="absolute bottom-0 h-[3px] bg-amber-400/90 rounded-sm pointer-events-none" style="left:${left}px; width:${width}px;" title="${escapeHtml((n.tags || []).join(', ') + ': ' + (n.text || ''))}"></div>`;
       });
       ruler.innerHTML = ticksHtml;
 
@@ -2219,14 +2252,18 @@
     function updatePlayheadPosition() {
       const x = state.playhead * state.pxPerSec;
       document.getElementById('playheadLine').style.left = `${x}px`;
+      const badge = document.getElementById('playheadTimeBadge');
+      if (badge) badge.textContent = fmtTime(state.playhead);
       const scrubBar = document.getElementById('playerScrubBar');
       if (scrubBar && !isScrubbing) {
         scrubBar.value = state.playhead;
       }
       const scroller = document.getElementById('timelineScroll');
-      if (state.isPlaying && !isScrubbing) {
+      if (state.isPlaying && !isScrubbing && timelineAutoFollow && scroller) {
         const viewRight = scroller.scrollLeft + scroller.clientWidth - 90;
-        if (x > viewRight || x < scroller.scrollLeft) scroller.scrollLeft = Math.max(0, x - 140);
+        if (x > viewRight || x < scroller.scrollLeft) {
+          scrollTimelineTo(x - 140);
+        }
       }
     }
 
@@ -2835,8 +2872,36 @@
         state.pxPerSec = 10;
         document.getElementById('zoomSlider').value = 10;
         renderTimeline();
-        document.getElementById('timelineScroll').scrollLeft = Math.max(0, state.playhead * state.pxPerSec - 140);
+        timelineAutoFollow = true;
+        updateFollowButtonUI();
+        scrollTimelineTo(state.playhead * state.pxPerSec - 140);
       });
+
+      const btnFollowPlayhead = document.getElementById('btnFollowPlayhead');
+      if (btnFollowPlayhead) {
+        btnFollowPlayhead.addEventListener('click', () => {
+          timelineAutoFollow = true;
+          updateFollowButtonUI();
+          scrollTimelineTo(state.playhead * state.pxPerSec - 140);
+        });
+      }
+
+      const timelineScroller = document.getElementById('timelineScroll');
+      if (timelineScroller) {
+        timelineScroller.addEventListener('scroll', () => {
+          if (isProgrammaticScroll) return;
+          const x = state.playhead * state.pxPerSec;
+          const inView = x >= timelineScroller.scrollLeft && x <= timelineScroller.scrollLeft + timelineScroller.clientWidth - 40;
+          timelineAutoFollow = inView;
+          updateFollowButtonUI();
+        }, { passive: true });
+        timelineScroller.addEventListener('wheel', e => {
+          if (e.shiftKey && Math.abs(e.deltaY) > 0) {
+            e.preventDefault();
+            timelineScroller.scrollLeft += e.deltaY;
+          }
+        }, { passive: false });
+      }
 
       document.getElementById('btnToggleAutoCut').addEventListener('click', () => {
         state.autoCutMode = !state.autoCutMode;
@@ -2890,6 +2955,15 @@
         el.addEventListener('pointermove', moveTimelineScrub);
         el.addEventListener('pointerup', e => endTimelineScrub(el, e));
         el.addEventListener('pointercancel', e => endTimelineScrub(el, e));
+      });
+      ruler.addEventListener('mousemove', e => {
+        if (isScrubbing || blockDrag || noteDrag) return;
+        const rect = ruler.getBoundingClientRect();
+        const rel = Math.max(0, Math.min(state.viewEnd - state.viewStart, (e.clientX - rect.left) / state.pxPerSec));
+        showDragTip(e.clientX, e.clientY, fmtTime(rel, true));
+      });
+      ruler.addEventListener('mouseleave', () => {
+        if (!isScrubbing && !blockDrag && !noteDrag) hideDragTip();
       });
       const commitBlockRange = (cutId, rawStart, rawEnd, camId, note = '') => {
         const dur = Math.max(1, state.viewEnd - state.viewStart);
@@ -3401,18 +3475,33 @@
       const scrubBar = document.getElementById('playerScrubBar');
       if (scrubBar) {
         scrubBar.addEventListener('pointerdown', () => { isScrubbing = true; });
+        scrubBar.addEventListener('mousemove', e => {
+          if (blockDrag || noteDrag) return;
+          const rect = scrubBar.getBoundingClientRect();
+          const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / Math.max(1, rect.width)));
+          const hoverSec = ratio * (Number(scrubBar.max) || 0);
+          showDragTip(e.clientX, rect.top, fmtTime(hoverSec, true));
+        });
+        scrubBar.addEventListener('mouseleave', () => {
+          if (!isScrubbing && !blockDrag && !noteDrag) hideDragTip();
+        });
         scrubBar.addEventListener('input', e => {
           isScrubbing = true;
           state.playhead = Number(e.target.value);
           document.getElementById('playheadLine').style.left = `${state.playhead * state.pxPerSec}px`;
+          const badge = document.getElementById('playheadTimeBadge');
+          if (badge) badge.textContent = fmtTime(state.playhead);
           updateMonitorMetadataOnly();
         });
         const commitScrubBar = () => {
           if (!isScrubbing) return;
           isScrubbing = false;
+          hideDragTip();
           const val = Number(scrubBar.value);
+          timelineAutoFollow = true;
+          updateFollowButtonUI();
           seekTo(val);
-          document.getElementById('timelineScroll').scrollLeft = Math.max(0, state.playhead * state.pxPerSec - 160);
+          scrollTimelineTo(state.playhead * state.pxPerSec - 160);
         };
         scrubBar.addEventListener('change', commitScrubBar);
         scrubBar.addEventListener('pointerup', commitScrubBar);
