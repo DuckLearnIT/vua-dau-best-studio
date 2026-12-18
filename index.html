@@ -1019,8 +1019,22 @@
       });
     }
 
+    let localLoaded = false;
+
     function saveLocal() {
+      if (!localLoaded) return;
       try {
+        const prevRaw = localStorage.getItem('vdb_studio_v5');
+        if (prevRaw) {
+          try {
+            const prev = JSON.parse(prevRaw);
+            const prevCuts = Array.isArray(prev.scriptCuts) ? prev.scriptCuts.length : 0;
+            const prevNotes = Array.isArray(prev.notes) ? prev.notes.length : 0;
+            if ((prevCuts > 0 && state.scriptCuts.length < prevCuts) || (prevNotes > 0 && state.notes.length < prevNotes)) {
+              localStorage.setItem('vdb_studio_v5_backup', prevRaw);
+            }
+          } catch (e) {}
+        }
         localStorage.setItem('vdb_studio_v5', JSON.stringify({
           scriptCuts: state.scriptCuts,
           notes: state.notes,
@@ -1037,7 +1051,9 @@
 
     function loadLocal() {
       try {
-        const raw = localStorage.getItem('vdb_studio_v5') || localStorage.getItem('vdb_studio_v3');
+        const raw = localStorage.getItem('vdb_studio_v5')
+          || localStorage.getItem('vdb_studio_v3')
+          || localStorage.getItem('vdb_studio_v1');
         if (!raw) return;
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed.scriptCuts)) {
@@ -1049,7 +1065,15 @@
             return { ...c, id };
           });
         }
-        if (Array.isArray(parsed.notes)) state.notes = parsed.notes;
+        if (Array.isArray(parsed.notes)) {
+          const seenNoteIds = new Set();
+          state.notes = parsed.notes.map(n => {
+            let id = n.id || makeUid('note');
+            if (seenNoteIds.has(id)) id = makeUid('note');
+            seenNoteIds.add(id);
+            return { ...n, id, tags: Array.isArray(n.tags) && n.tags.length ? n.tags : ['SFX'] };
+          });
+        }
         if (parsed.viewCount === 3 || parsed.viewCount === 5) state.viewCount = parsed.viewCount;
         if (Array.isArray(parsed.slots) && parsed.slots.length >= 3) {
           const valid = parsed.slots.filter(id => CAM_BY_ID[id]).slice(0, MAX_SLOTS);
@@ -1077,6 +1101,7 @@
           }
         }
       } catch (e) {}
+      finally { localLoaded = true; }
     }
 
     function updateQuickModeButtons() {
@@ -2971,6 +2996,25 @@
           return;
         }
 
+        const willReplaceCuts = importedCuts.length > 0 && state.scriptCuts.length > 0;
+        const willReplaceNotes = importedNotes.length > 0 && state.notes.length > 0;
+        if (willReplaceCuts || willReplaceNotes) {
+          const parts = [];
+          if (willReplaceCuts) parts.push(`${state.scriptCuts.length} đoạn cắt`);
+          if (willReplaceNotes) parts.push(`${state.notes.length} ghi chú`);
+          const ok = window.confirm(
+            `Bạn đang có sẵn ${parts.join(' và ')} trên timeline.\n` +
+            `Nhập file "${file.name}" (${importedCuts.length} đoạn cắt, ${importedNotes.length} ghi chú) sẽ THAY THẾ phần đó.\n\n` +
+            `Hệ thống sẽ tự sao lưu trước khi nhập (có thể bấm Ctrl+Z để hoàn tác). Bạn có muốn tiếp tục?`
+          );
+          if (!ok) return;
+        }
+
+        try {
+          const curRaw = localStorage.getItem('vdb_studio_v5');
+          if (curRaw) localStorage.setItem('vdb_studio_v5_before_import', curRaw);
+        } catch (e) {}
+
         pushScriptHistory();
         if (importedCuts.length) {
           // Sort cleanly per scene
@@ -3819,7 +3863,9 @@
       });
 
       document.getElementById('btnClearSceneScript').addEventListener('click', () => {
-        if (!getSceneCuts().length) return;
+        const curCount = getSceneCuts().length;
+        if (!curCount) return;
+        if (!window.confirm(`Xóa toàn bộ ${curCount} đoạn cắt của cảnh hiện tại? (Vẫn có thể bấm Ctrl+Z để hoàn tác)`)) return;
         pushScriptHistory();
         state.scriptCuts = state.scriptCuts.filter(c => c.sceneKey !== state.activeSceneKey);
         saveLocal(); renderProgramTrack(); renderScriptPanel(); updateMonitorMetadataOnly();
