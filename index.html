@@ -903,20 +903,30 @@
 
     function fmtTime(sec, showTenths = false) {
       const s = Math.max(0, Number(sec) || 0);
-      const hrs = Math.floor(s / 3600);
-      const mins = Math.floor((s % 3600) / 60);
-      const rem = s % 60;
-      const secInt = Math.floor(rem);
-      const tenths = Math.floor((rem - secInt) * 10);
+      if (showTenths) {
+        const totalTenths = Math.round(s * 10);
+        const hrs = Math.floor(totalTenths / 36000);
+        const mins = Math.floor((totalTenths % 36000) / 600);
+        const secInt = Math.floor((totalTenths % 600) / 10);
+        const tenths = totalTenths % 10;
+        const mm = String(mins).padStart(2, '0');
+        const ss = String(secInt).padStart(2, '0');
+        const base = hrs > 0 ? `${String(hrs).padStart(2, '0')}:${mm}:${ss}` : `${mm}:${ss}`;
+        return `${base}.${tenths}`;
+      }
+      const totalSec = Math.floor(s + 1e-9);
+      const hrs = Math.floor(totalSec / 3600);
+      const mins = Math.floor((totalSec % 3600) / 60);
+      const secInt = totalSec % 60;
       const mm = String(mins).padStart(2, '0');
       const ss = String(secInt).padStart(2, '0');
-      const base = hrs > 0 ? `${String(hrs).padStart(2, '0')}:${mm}:${ss}` : `${mm}:${ss}`;
-      return showTenths ? `${base}.${tenths}` : base;
+      return hrs > 0 ? `${String(hrs).padStart(2, '0')}:${mm}:${ss}` : `${mm}:${ss}`;
     }
 
     function parseTimeInput(str) {
       if (!str) return 0;
-      const parts = String(str).trim().split(':').map(Number);
+      const clean = String(str).trim().replace(',', '.');
+      const parts = clean.split(':').map(Number);
       if (parts.some(isNaN)) return 0;
       if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
       if (parts.length === 2) return parts[0] * 60 + parts[1];
@@ -2700,6 +2710,22 @@
       triggerBlobDownload(new Blob([csv], { type: 'text/csv;charset=utf-8;' }), filename);
     }
 
+    function forceTextColumns(ws, colIndices) {
+      if (!ws || !ws['!ref']) return;
+      const range = XLSX.utils.decode_range(ws['!ref']);
+      for (let r = range.s.r + 1; r <= range.e.r; r++) {
+        for (const c of colIndices) {
+          const addr = XLSX.utils.encode_cell({ r, c });
+          const cell = ws[addr];
+          if (cell && cell.v !== undefined && cell.v !== null) {
+            cell.t = 's';
+            cell.v = String(cell.v);
+            cell.z = '@';
+          }
+        }
+      }
+    }
+
     async function exportExcelWorkbook() {
       const btn = document.getElementById('btnExportExcel');
       const prevHtml = btn ? btn.innerHTML : '';
@@ -2724,19 +2750,23 @@
             const dlg = state.transcript.filter(t => t.e > gStart && t.s < gEnd).map(t => t.t).join(' ');
             const relNotes = state.notes
               .filter(n => n.sceneKey === c.sceneKey && n.end > c.start && n.start < c.end)
-              .map(n => `[${(n.tags || []).join('+')}] ${fmtTime(n.start)}-${fmtTime(n.end)}: ${n.text}`)
+              .map(n => `[${healSplitTags(n.tags || ['SFX']).join(' + ')}] ${fmtTime(n.start, true)}-${fmtTime(n.end, true)}: ${n.text || ''}`)
               .join(' | ');
             return {
               'STT': i + 1,
               'Cảnh': safeExcelCell(c.sceneKey === 'ALL' ? 'Toàn bộ (Gapless)' : c.sceneKey),
               'Bắt đầu': fmtTime(c.start, true),
               'Kết thúc': fmtTime(c.end, true),
-              'Thời lượng (s)': Number((c.end - c.start).toFixed(1)),
+              'Thời lượng (s)': Number((c.end - c.start).toFixed(3)),
               'Góc máy chọn': safeExcelCell(cam.label),
               'File Clip nguồn': safeExcelCell(clipNames),
               'Thoại trong đoạn': safeExcelCell(dlg),
               'Ghi chú đoạn cắt': safeExcelCell(c.note || ''),
-              'Ghi chú hậu kỳ (SFX / Slow-mo / Tua)': safeExcelCell(relNotes)
+              'Ghi chú hậu kỳ (SFX / Slow-mo / Tua)': safeExcelCell(relNotes),
+              'Giây bắt đầu': Number((Number(c.start) || 0).toFixed(3)),
+              'Giây kết thúc': Number((Number(c.end) || 0).toFixed(3)),
+              'Cam ID': c.camId,
+              'Scene ID': c.sceneKey
             };
           });
 
@@ -2751,23 +2781,45 @@
 
         const wb = XLSX.utils.book_new();
         const ws1 = XLSX.utils.json_to_sheet(safeCutSheet);
-        ws1['!cols'] = [{ wch: 5 }, { wch: 18 }, { wch: 12 }, { wch: 12 }, { wch: 14 }, { wch: 24 }, { wch: 22 }, { wch: 50 }, { wch: 30 }, { wch: 38 }];
+        ws1['!cols'] = [
+          { wch: 5 }, { wch: 18 }, { wch: 12 }, { wch: 12 }, { wch: 14 },
+          { wch: 24 }, { wch: 22 }, { wch: 50 }, { wch: 30 }, { wch: 38 },
+          { wch: 13 }, { wch: 13 }, { wch: 12 }, { wch: 14 }
+        ];
+        if (cutRows.length) {
+          forceTextColumns(ws1, [2, 3]);
+          ws1['!autofilter'] = { ref: ws1['!ref'] };
+        }
         XLSX.utils.book_append_sheet(wb, ws1, 'Kich_Ban_Dung');
 
         const noteRows = state.notes
           .slice()
           .sort((a, b) => a.sceneKey.localeCompare(b.sceneKey) || a.start - b.start)
-          .map((n, i) => ({
-            'STT': i + 1,
-            'Cảnh': safeExcelCell(n.sceneKey === 'ALL' ? 'Toàn bộ (Gapless)' : n.sceneKey),
-            'Bắt đầu': fmtTime(n.start, true),
-            'Kết thúc': fmtTime(n.end, true),
-            'Thời lượng (s)': Number((n.end - n.start).toFixed(1)),
-            'Hiệu ứng / Tag': safeExcelCell((n.tags || []).join(', ')),
-            'Nội dung ghi chú': safeExcelCell(n.text)
-          }));
+          .map((n, i) => {
+            const tags = healSplitTags(n.tags || ['SFX']);
+            return {
+              'STT': i + 1,
+              'Cảnh': safeExcelCell(n.sceneKey === 'ALL' ? 'Toàn bộ (Gapless)' : n.sceneKey),
+              'Bắt đầu': fmtTime(n.start, true),
+              'Kết thúc': fmtTime(n.end, true),
+              'Thời lượng (s)': Number((n.end - n.start).toFixed(3)),
+              'Hiệu ứng / Tag': safeExcelCell(tags.join(', ')),
+              'Nội dung ghi chú': safeExcelCell(n.text || ''),
+              'Giây bắt đầu': Number((Number(n.start) || 0).toFixed(3)),
+              'Giây kết thúc': Number((Number(n.end) || 0).toFixed(3)),
+              'Scene ID': n.sceneKey,
+              'Tags (JSON)': JSON.stringify(tags)
+            };
+          });
         const ws2 = XLSX.utils.json_to_sheet(noteRows.length ? noteRows : [{ 'Thông báo': 'Chưa có ghi chú hậu kỳ.' }]);
-        ws2['!cols'] = [{ wch: 5 }, { wch: 18 }, { wch: 12 }, { wch: 12 }, { wch: 14 }, { wch: 22 }, { wch: 52 }];
+        ws2['!cols'] = [
+          { wch: 5 }, { wch: 18 }, { wch: 12 }, { wch: 12 }, { wch: 14 },
+          { wch: 22 }, { wch: 52 }, { wch: 13 }, { wch: 13 }, { wch: 14 }, { wch: 24 }
+        ];
+        if (noteRows.length) {
+          forceTextColumns(ws2, [2, 3]);
+          ws2['!autofilter'] = { ref: ws2['!ref'] };
+        }
         XLSX.utils.book_append_sheet(wb, ws2, 'Ghi_Chu_Hau_Ky');
 
         const clipRows = state.rawClips.map((c, i) => ({
@@ -2788,18 +2840,23 @@
         const trRows = state.transcript.map((t, i) => ({
           'STT': i + 1,
           'Cảnh': safeExcelCell(t.mc),
-          'Bắt đầu': fmtTime(t.s),
-          'Kết thúc': fmtTime(t.e),
+          'Bắt đầu': fmtTime(t.s, true),
+          'Kết thúc': fmtTime(t.e, true),
           'Lời thoại': safeExcelCell(t.t)
         }));
         const ws4 = XLSX.utils.json_to_sheet(trRows.length ? trRows : [{ 'Thông báo': 'Chưa có lời thoại.' }]);
-        ws4['!cols'] = [{ wch: 6 }, { wch: 14 }, { wch: 10 }, { wch: 10 }, { wch: 70 }];
+        ws4['!cols'] = [{ wch: 6 }, { wch: 14 }, { wch: 12 }, { wch: 12 }, { wch: 70 }];
+        if (trRows.length) forceTextColumns(ws4, [2, 3]);
         XLSX.utils.book_append_sheet(wb, ws4, 'Thoai_Day_Du');
 
         const wbout = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
         const blob = new Blob([wbout], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
-        triggerBlobDownload(blob, 'Vua_Dau_Best_Kich_Ban_Dung.xlsx');
-        showToast(`Đã xuất Vua_Dau_Best_Kich_Ban_Dung.xlsx (${cutRows.length} đoạn cắt, 4 sheet)!`);
+        const now = new Date();
+        const pad = n => String(n).padStart(2, '0');
+        const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}`;
+        const fname = `Vua_Dau_Best_Kich_Ban_${stamp}.xlsx`;
+        triggerBlobDownload(blob, fname);
+        showToast(`Đã xuất ${fname} (${cutRows.length} đoạn cắt, ${noteRows.length} ghi chú)!`);
       } catch (err) {
         console.error('Excel export failed:', err);
         showToast('Lỗi xuất Excel: ' + (err && err.message ? err.message : 'không xác định'));
@@ -2831,37 +2888,189 @@
       return out;
     }
 
-    function pickImportCol(rowNorm, aliases) {
+    function pickImportCol(rowNorm, aliases, excludeSubstr = []) {
       for (const a of aliases) {
         if (a in rowNorm && String(rowNorm[a] ?? '').trim() !== '') return rowNorm[a];
       }
       const keys = Object.keys(rowNorm);
       for (const a of aliases) {
-        const hit = keys.find(k => k.includes(a) && String(rowNorm[k] ?? '').trim() !== '');
+        const hit = keys.find(k =>
+          k.includes(a)
+          && !excludeSubstr.some(ex => k.includes(ex))
+          && String(rowNorm[k] ?? '').trim() !== ''
+        );
         if (hit) return rowNorm[hit];
       }
       return '';
     }
 
+    function parseExcelNumber(val) {
+      if (val === null || val === undefined || val === '') return null;
+      if (typeof val === 'number' && !isNaN(val)) return val;
+      let s = String(val).trim().replace(/s$/i, '').replace(/\s+/g, '');
+      if (!s) return null;
+      // Handle Vietnamese/European decimal comma (e.g. "6,4" or "1.234,5")
+      if (/^\d{1,3}(\.\d{3})+,\d+$/.test(s)) s = s.replace(/\./g, '').replace(',', '.');
+      else if (/^\d+,\d+$/.test(s)) s = s.replace(',', '.');
+      else if (/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(s)) s = s.replace(/,/g, '');
+      const n = Number(s);
+      return isNaN(n) ? null : n;
+    }
+
     function parseExcelTime(val) {
       if (val === null || val === undefined) return null;
+      if (val instanceof Date && !isNaN(val.getTime())) {
+        const sec = val.getUTCHours() * 3600 + val.getUTCMinutes() * 60 + val.getUTCSeconds() + val.getUTCMilliseconds() / 1000;
+        return Math.round(sec * 1000) / 1000;
+      }
       if (typeof val === 'number' && !isNaN(val)) {
-        if (val > 0 && val < 1) return Math.round(val * 86400 * 10) / 10;
-        return Math.max(0, Math.round(val * 10) / 10);
+        if (val > 0 && val < 1) return Math.round(val * 86400 * 1000) / 1000;
+        return Math.max(0, Math.round(val * 1000) / 1000);
       }
       let s = String(val).trim();
       if (!s) return null;
-      // Strip trailing unit 's' (e.g. "12.5s") and AM/PM from Excel time formats
+      const ampmMatch = s.match(/\s*(am|pm)$/i);
+      const ampm = ampmMatch ? ampmMatch[1].toUpperCase() : '';
       s = s.replace(/\s*(am|pm)$/i, '').replace(/s$/i, '').replace(',', '.').trim();
-      if (/^\d+(\.\d+)?$/.test(s)) return Math.round(Number(s) * 10) / 10;
+      if (/^\d+(\.\d+)?$/.test(s)) return Math.round(Number(s) * 1000) / 1000;
       const parts = s.split(':').map(p => Number(p.trim()));
       if (parts.length >= 2 && parts.length <= 3 && parts.every(n => !isNaN(n) && n >= 0)) {
-        const sec = parts.length === 3
-          ? parts[0] * 3600 + parts[1] * 60 + parts[2]
-          : parts[0] * 60 + parts[1];
-        return Math.round(sec * 10) / 10;
+        if (parts.length === 3) {
+          let h = parts[0];
+          if (ampm === 'AM' && h === 12) h = 0;
+          else if (ampm === 'PM' && h < 12) h += 12;
+          return Math.round((h * 3600 + parts[1] * 60 + parts[2]) * 1000) / 1000;
+        }
+        return Math.round((parts[0] * 60 + parts[1]) * 1000) / 1000;
       }
       return null;
+    }
+
+    function readSheetSmart(ws) {
+      if (!ws) return { headers: [], rows: [] };
+      const fmtGrid = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '', raw: false });
+      const rawGrid = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '', raw: true });
+      if (!fmtGrid.length) return { headers: [], rows: [] };
+
+      const headerTokens = ['bat dau', 'ket thuc', 'start', 'end', 'goc may', 'camera', 'hieu ung', 'noi dung', 'stt', 'canh', 'thoi luong', 'giay bat dau'];
+      let hdrIdx = 0;
+      let bestScore = -1;
+      const scanLimit = Math.min(12, fmtGrid.length);
+      for (let i = 0; i < scanLimit; i++) {
+        const row = fmtGrid[i] || [];
+        let score = 0;
+        for (const cell of row) {
+          const nk = normImportKey(cell);
+          if (nk && headerTokens.some(tok => nk === tok || nk.includes(tok))) score++;
+        }
+        if (score > bestScore) { bestScore = score; hdrIdx = i; }
+      }
+
+      const hdrRow = (fmtGrid[hdrIdx] || []).map(normImportKey);
+      const rows = [];
+      for (let i = hdrIdx + 1; i < fmtGrid.length; i++) {
+        const fr = fmtGrid[i] || [];
+        const rr = rawGrid[i] || [];
+        const fmtObj = {};
+        const rawObj = {};
+        let hasAny = false;
+        for (let c = 0; c < hdrRow.length; c++) {
+          const k = hdrRow[c];
+          if (!k) continue;
+          const fv = fr[c] !== undefined ? fr[c] : '';
+          const rv = rr[c] !== undefined ? rr[c] : '';
+          if (String(fv).trim() !== '' || String(rv).trim() !== '') hasAny = true;
+          if (!(k in fmtObj)) fmtObj[k] = fv;
+          if (!(k in rawObj)) rawObj[k] = rv;
+        }
+        if (hasAny) rows.push({ fmt: fmtObj, raw: rawObj });
+      }
+      return { headers: hdrRow.filter(Boolean), rows };
+    }
+
+    function solveLegacyCutSubSeconds(items) {
+      // items: [{ start, end, durCol, isLegacy, sceneKey, ... }]
+      // Recover exact 0.1s offsets for older integer MM:SS exports using floor constraints + Thời lượng (s)
+      const byScene = new Map();
+      for (const it of items) {
+        if (!byScene.has(it.sceneKey)) byScene.set(it.sceneKey, []);
+        byScene.get(it.sceneKey).push(it);
+      }
+      let recoveredCount = 0;
+      for (const list of byScene.values()) {
+        list.sort((a, b) => a.start - b.start || a.end - b.end);
+        let i = 0;
+        while (i < list.length) {
+          if (!list[i].isLegacy || !(list[i].durCol > 0)) { i++; continue; }
+          let j = i;
+          while (
+            j + 1 < list.length
+            && list[j + 1].isLegacy
+            && list[j + 1].durCol > 0
+            && list[j + 1].intStart === list[j].intEnd
+          ) {
+            j++;
+          }
+          const chain = list.slice(i, j + 1);
+          const validF0 = [];
+          for (let f0 = 0; f0 <= 9; f0++) {
+            let t = chain[0].intStart + f0 / 10;
+            let ok = true;
+            for (const c of chain) {
+              if (Math.floor(t + 1e-6) !== c.intStart) { ok = false; break; }
+              t = Math.round((t + c.durCol) * 10) / 10;
+              if (Math.floor(t + 1e-6) !== c.intEnd) { ok = false; break; }
+            }
+            if (ok) validF0.push(f0);
+          }
+          if (validF0.length) {
+            const chosen = validF0[Math.floor((validF0.length - 1) / 2)] / 10;
+            let t = chain[0].intStart + chosen;
+            for (const c of chain) {
+              c.start = Math.round(t * 10) / 10;
+              t = Math.round((t + c.durCol) * 10) / 10;
+              c.end = Math.round(t * 10) / 10;
+              recoveredCount++;
+            }
+          } else {
+            // Bounded forward greedy for chains with tiny 0.1-0.9s gaps between adjacent cuts
+            let prevEnd = i > 0 ? list[i - 1].end : 0;
+            for (const c of chain) {
+              const validF = [];
+              for (let f = 0; f <= 9; f++) {
+                const ts = Math.round((c.intStart + f / 10) * 10) / 10;
+                const te = Math.round((ts + c.durCol) * 10) / 10;
+                if (ts + 1e-6 >= prevEnd && Math.floor(te + 1e-6) === c.intEnd) validF.push(ts);
+              }
+              if (validF.length) {
+                c.start = validF[0];
+                c.end = Math.round((c.start + c.durCol) * 10) / 10;
+                recoveredCount++;
+              } else {
+                c.start = Math.max(prevEnd, c.intStart);
+                c.end = Math.max(c.start + 0.2, Math.round((c.start + c.durCol) * 10) / 10);
+              }
+              prevEnd = c.end;
+            }
+          }
+          i = j + 1;
+        }
+      }
+      return recoveredCount;
+    }
+
+    function solveLegacyNoteSubSecond(intStart, intEnd, durCol) {
+      const validF = [];
+      for (let f = 0; f <= 9; f++) {
+        const ts = Math.round((intStart + f / 10) * 10) / 10;
+        const te = Math.round((ts + durCol) * 10) / 10;
+        if (Math.floor(te + 1e-6) === intEnd) validF.push(ts);
+      }
+      if (validF.length) {
+        const s = validF[Math.floor((validF.length - 1) / 2)];
+        return { start: s, end: Math.round((s + durCol) * 10) / 10 };
+      }
+      return { start: intStart, end: Math.round((intStart + durCol) * 10) / 10 };
     }
 
     function resolveImportCameraId(val) {
@@ -2938,20 +3147,13 @@
           return;
         }
 
-        const readSheetRows = (name) => {
-          const ws = wb.Sheets[name];
-          if (!ws) return [];
-          return XLSX.utils.sheet_to_json(ws, { defval: '', raw: false }).map(normalizeRowKeys);
-        };
-
         const sheetNorms = wb.SheetNames.map(name => ({ name, nk: normImportKey(name) }));
         let cutSheetObj = sheetNorms.find(s => s.nk.includes('kich ban') || s.nk.includes('script') || s.nk.includes('cut') || s.nk.includes('dung'));
         let noteSheetObj = sheetNorms.find(s => s.nk.includes('ghi chu') || s.nk.includes('hau ky') || s.nk.includes('note') || s.nk.includes('sfx'));
 
         if (!cutSheetObj && !noteSheetObj) {
-          // Single custom sheet or CSV: sniff headers
-          const firstRows = readSheetRows(wb.SheetNames[0]);
-          const hdrs = firstRows.length ? Object.keys(firstRows[0]) : [];
+          const parsed0 = readSheetSmart(wb.Sheets[wb.SheetNames[0]]);
+          const hdrs = parsed0.headers;
           const looksLikeNotes = hdrs.some(h => h.includes('hieu ung') || h.includes('tag') || h.includes('noi dung ghi chu'))
             && !hdrs.some(h => h.includes('goc may') || h.includes('camera'));
           if (looksLikeNotes) noteSheetObj = sheetNorms[0];
@@ -2959,88 +3161,185 @@
         }
 
         const importedCuts = [];
+        let exactModeCuts = 0;
+        let skippedCuts = 0;
         if (cutSheetObj) {
-          const rows = readSheetRows(cutSheetObj.name);
-          for (const r of rows) {
-            const rawStart = pickImportCol(r, ['bat dau', 'start', 'tu moc', 'tu', 'in', 'from', 'begin']);
-            const rawEnd = pickImportCol(r, ['ket thuc', 'end', 'den moc', 'den', 'out', 'to', 'finish']);
-            const s = parseExcelTime(rawStart);
-            let en = parseExcelTime(rawEnd);
-            const durCol = parseExcelTime(pickImportCol(r, ['thoi luong s', 'thoi luong', 'duration', 'dur']));
-            if (s === null) continue;
-            if ((en === null || en <= s + 0.05) && durCol !== null && durCol > 0) en = Math.round((s + durCol) * 10) / 10;
-            if (en === null || en <= s + 0.05) continue;
+          const { rows } = readSheetSmart(wb.Sheets[cutSheetObj.name]);
+          for (const { fmt: r, raw: rr } of rows) {
+            if ('thong bao' in r && !('bat dau' in r || 'start' in r)) continue;
+            const rawStartStr = pickImportCol(r, ['bat dau', 'start', 'tu moc', 'tu', 'in', 'from', 'begin'], ['giay', 'moc']);
+            const rawEndStr = pickImportCol(r, ['ket thuc', 'end', 'den moc', 'den', 'out', 'to', 'finish'], ['giay', 'moc']);
+            const exactStart = parseExcelNumber(rr['giay bat dau'] !== undefined && rr['giay bat dau'] !== '' ? rr['giay bat dau'] : r['giay bat dau']);
+            const exactEnd = parseExcelNumber(rr['giay ket thuc'] !== undefined && rr['giay ket thuc'] !== '' ? rr['giay ket thuc'] : r['giay ket thuc']);
+            const durCol = parseExcelNumber(
+              pickImportCol(rr, ['thoi luong s', 'thoi luong', 'duration', 'dur'])
+              || pickImportCol(r, ['thoi luong s', 'thoi luong', 'duration', 'dur'])
+            );
 
-            const camVal = pickImportCol(r, ['goc may chon', 'goc may', 'camera', 'cam', 'may', 'angle', 'goc']);
-            const noteVal = String((('ghi chu doan cat' in r) ? r['ghi chu doan cat'] : pickImportCol(r, ['ghi chu dung', 'ghi chu', 'note', 'comment', 'mo ta'])) || '').trim();
-            const camId = resolveImportCameraId(camVal);
-            if (!camId && !noteVal) continue;
+            let textS = parseExcelTime(rawStartStr);
+            let textE = parseExcelTime(rawEndStr);
+            // If raw cell is a Date/serial (Excel/Sheets converted time), use formatted 12h/24h parser or raw
+            if (textS === null) textS = parseExcelTime(pickImportCol(rr, ['bat dau', 'start', 'tu moc', 'tu', 'in', 'from', 'begin'], ['giay', 'moc']));
+            if (textE === null) textE = parseExcelTime(pickImportCol(rr, ['ket thuc', 'end', 'den moc', 'den', 'out', 'to', 'finish'], ['giay', 'moc']));
 
-            const sceneKey = resolveImportSceneKey(pickImportCol(r, ['canh', 'scene', 'scenekey', 'master']));
-            const maxDur = getSceneDurationByKey(sceneKey);
-            const cs = Math.max(0, Math.min(maxDur - 0.2, s));
-            const ce = Math.max(cs + 0.2, Math.min(maxDur, en));
+            let s = textS;
+            let en = textE;
+            let usedExact = false;
+            if (exactStart !== null && exactEnd !== null && exactEnd > exactStart) {
+              const sHasDec = /[.,]\d/.test(String(rawStartStr || ''));
+              const eHasDec = /[.,]\d/.test(String(rawEndStr || ''));
+              const userEditedStart = textS !== null && Math.abs(textS - exactStart) >= (sHasDec ? 0.06 : 0.99);
+              const userEditedEnd = textE !== null && Math.abs(textE - exactEnd) >= (eHasDec ? 0.06 : 0.99);
+              s = userEditedStart ? textS : exactStart;
+              en = userEditedEnd ? textE : exactEnd;
+              if (!userEditedStart && !userEditedEnd) usedExact = true;
+            }
+
+            if (s === null) { skippedCuts++; continue; }
+            if ((en === null || en <= s + 0.05) && durCol !== null && durCol > 0) en = Math.round((s + durCol) * 1000) / 1000;
+            if (en === null || en <= s + 0.05) { skippedCuts++; continue; }
+
+            const camVal = pickImportCol(r, ['goc may chon', 'goc may', 'camera', 'cam', 'may', 'angle', 'goc'], ['cam id']);
+            const camIdCol = String(rr['cam id'] || r['cam id'] || '').trim();
+            const parsedCam = resolveImportCameraId(camVal);
+            const camId = parsedCam || (CAM_BY_ID[camIdCol] ? camIdCol : null);
+            const noteVal = String((('ghi chu doan cat' in r) ? r['ghi chu doan cat'] : pickImportCol(r, ['ghi chu dung', 'ghi chu', 'note', 'comment', 'mo ta'], ['hau ky'])) || '').trim();
+            if (!camId && !noteVal) { skippedCuts++; continue; }
+
+            const sceneVal = pickImportCol(r, ['canh', 'scene', 'scenekey', 'master'], ['scene id']);
+            const sceneIdCol = String(rr['scene id'] || r['scene id'] || '').trim();
+            const sceneKey = sceneVal ? resolveImportSceneKey(sceneVal) : (sceneIdCol ? resolveImportSceneKey(sceneIdCol) : 'ALL');
+
+            const hasDecimal = String(rawStartStr || '').includes('.') || String(rawEndStr || '').includes('.')
+              || String(rawStartStr || '').includes(',') || String(rawEndStr || '').includes(',');
+            const isLegacy = !usedExact && exactStart === null && !hasDecimal && durCol !== null && durCol > 0
+              && Number.isInteger(s) && Number.isInteger(en);
+
+            if (usedExact) exactModeCuts++;
             importedCuts.push({
               id: makeUid('cut'),
               sceneKey,
-              start: cs,
-              end: ce,
+              start: s,
+              end: en,
+              intStart: Math.floor(s),
+              intEnd: Math.floor(en),
+              durCol: durCol !== null ? Math.round(durCol * 1000) / 1000 : 0,
+              isLegacy,
               camId: camId || 'may_toan',
               note: noteVal
             });
           }
         }
 
+        const recoveredCuts = solveLegacyCutSubSeconds(importedCuts);
+        // Clamp to scene bounds & strip temp fields
+        const finalCuts = importedCuts.map(c => {
+          const maxDur = getSceneDurationByKey(c.sceneKey);
+          const cs = Math.max(0, Math.min(maxDur - 0.2, Math.round(c.start * 1000) / 1000));
+          const ce = Math.max(cs + 0.2, Math.min(maxDur, Math.round(c.end * 1000) / 1000));
+          return { id: c.id, sceneKey: c.sceneKey, start: cs, end: ce, camId: c.camId, note: c.note };
+        }).sort((a, b) => a.sceneKey.localeCompare(b.sceneKey) || a.start - b.start);
+
         const importedNotes = [];
+        let recoveredNotes = 0;
+        let skippedNotes = 0;
         if (noteSheetObj) {
-          const rows = readSheetRows(noteSheetObj.name);
-          for (const r of rows) {
-            const rawStart = pickImportCol(r, ['bat dau', 'start', 'tu moc', 'tu', 'in', 'from']);
-            const rawEnd = pickImportCol(r, ['ket thuc', 'end', 'den moc', 'den', 'out', 'to']);
-            const s = parseExcelTime(rawStart);
-            let en = parseExcelTime(rawEnd);
-            const durCol = parseExcelTime(pickImportCol(r, ['thoi luong s', 'thoi luong', 'duration', 'dur']));
-            if (s === null) continue;
-            const hasDecimal = String(rawStart || '').includes('.') || String(rawEnd || '').includes('.');
-            if (en === null || (!hasDecimal && durCol !== null && durCol > 0)) {
-              en = (durCol !== null && durCol > 0) ? Math.round((s + durCol) * 10) / 10 : Math.round((s + 3) * 10) / 10;
+          const { rows } = readSheetSmart(wb.Sheets[noteSheetObj.name]);
+          for (const { fmt: r, raw: rr } of rows) {
+            if ('thong bao' in r && !('bat dau' in r || 'start' in r)) continue;
+            const rawStartStr = pickImportCol(r, ['bat dau', 'start', 'tu moc', 'tu', 'in', 'from'], ['giay', 'moc']);
+            const rawEndStr = pickImportCol(r, ['ket thuc', 'end', 'den moc', 'den', 'out', 'to'], ['giay', 'moc']);
+            const exactStart = parseExcelNumber(rr['giay bat dau'] !== undefined && rr['giay bat dau'] !== '' ? rr['giay bat dau'] : r['giay bat dau']);
+            const exactEnd = parseExcelNumber(rr['giay ket thuc'] !== undefined && rr['giay ket thuc'] !== '' ? rr['giay ket thuc'] : r['giay ket thuc']);
+            const durCol = parseExcelNumber(
+              pickImportCol(rr, ['thoi luong s', 'thoi luong', 'duration', 'dur'])
+              || pickImportCol(r, ['thoi luong s', 'thoi luong', 'duration', 'dur'])
+            );
+
+            let textS = parseExcelTime(rawStartStr);
+            let textE = parseExcelTime(rawEndStr);
+            if (textS === null) textS = parseExcelTime(pickImportCol(rr, ['bat dau', 'start', 'tu moc', 'tu', 'in', 'from'], ['giay', 'moc']));
+            if (textE === null) textE = parseExcelTime(pickImportCol(rr, ['ket thuc', 'end', 'den moc', 'den', 'out', 'to'], ['giay', 'moc']));
+
+            let s = textS;
+            let en = textE;
+            if (exactStart !== null && exactEnd !== null && exactEnd > exactStart) {
+              const sHasDec = /[.,]\d/.test(String(rawStartStr || ''));
+              const eHasDec = /[.,]\d/.test(String(rawEndStr || ''));
+              const userEditedStart = textS !== null && Math.abs(textS - exactStart) >= (sHasDec ? 0.06 : 0.99);
+              const userEditedEnd = textE !== null && Math.abs(textE - exactEnd) >= (eHasDec ? 0.06 : 0.99);
+              s = userEditedStart ? textS : exactStart;
+              en = userEditedEnd ? textE : exactEnd;
+            } else if (s !== null) {
+              const hasDecimal = String(rawStartStr || '').includes('.') || String(rawEndStr || '').includes('.')
+                || String(rawStartStr || '').includes(',') || String(rawEndStr || '').includes(',');
+              if (en !== null && !hasDecimal && durCol !== null && durCol > 0 && Number.isInteger(s) && Number.isInteger(en)) {
+                const solved = solveLegacyNoteSubSecond(s, en, durCol);
+                s = solved.start;
+                en = solved.end;
+                recoveredNotes++;
+              } else if (en === null) {
+                en = (durCol !== null && durCol > 0) ? Math.round((s + durCol) * 1000) / 1000 : Math.round((s + 3) * 1000) / 1000;
+              }
             }
+            if (s === null) { skippedNotes++; continue; }
             if (en <= s + 0.05) en = s + 0.5;
 
-            const tagsVal = pickImportCol(r, ['hieu ung tag', 'hieu ung', 'tags', 'tag', 'loai', 'type']);
+            const tagsVal = pickImportCol(r, ['hieu ung tag', 'hieu ung', 'tags', 'tag', 'loai', 'type'], ['tags json']);
+            let tags = resolveImportNoteTags(tagsVal);
+            const tagsJsonRaw = String(rr['tags json'] || r['tags json'] || '').trim();
+            if (tagsJsonRaw && !tagsVal) {
+              try {
+                const parsedTags = JSON.parse(tagsJsonRaw);
+                if (Array.isArray(parsedTags) && parsedTags.length) tags = healSplitTags(parsedTags);
+              } catch (e) {}
+            }
             const textVal = String(pickImportCol(r, ['noi dung ghi chu', 'noi dung', 'ghi chu', 'text', 'note', 'content', 'mo ta']) || '').trim();
-            if (!tagsVal && !textVal) continue;
+            if (!tagsVal && !tagsJsonRaw && !textVal) { skippedNotes++; continue; }
 
-            const sceneKey = resolveImportSceneKey(pickImportCol(r, ['canh', 'scene', 'scenekey']));
+            const sceneVal = pickImportCol(r, ['canh', 'scene', 'scenekey'], ['scene id']);
+            const sceneIdCol = String(rr['scene id'] || r['scene id'] || '').trim();
+            const sceneKey = sceneVal ? resolveImportSceneKey(sceneVal) : (sceneIdCol ? resolveImportSceneKey(sceneIdCol) : 'ALL');
             const maxDur = getSceneDurationByKey(sceneKey);
-            const ns = Math.max(0, Math.min(maxDur - 0.2, s));
-            const ne = Math.max(ns + 0.2, Math.min(maxDur, en));
+            const ns = Math.max(0, Math.min(maxDur - 0.2, Math.round(s * 1000) / 1000));
+            const ne = Math.max(ns + 0.2, Math.min(maxDur, Math.round(en * 1000) / 1000));
             importedNotes.push({
               id: makeUid('note'),
               sceneKey,
               start: ns,
               end: ne,
-              tags: resolveImportNoteTags(tagsVal),
+              tags,
               text: textVal
             });
           }
         }
+        importedNotes.sort((a, b) => a.sceneKey.localeCompare(b.sceneKey) || a.start - b.start);
 
-        if (!importedCuts.length && !importedNotes.length) {
+        if (!finalCuts.length && !importedNotes.length) {
           showToast('Không tìm thấy dòng hợp lệ. Cần các cột: Bắt đầu, Kết thúc, Góc máy (hoặc Ghi chú).');
           return;
         }
 
-        const willReplaceCuts = importedCuts.length > 0 && state.scriptCuts.length > 0;
+        const totalCutDur = finalCuts.reduce((acc, c) => acc + (c.end - c.start), 0);
+        const precisionNote = exactModeCuts > 0
+          ? 'Độ chính xác: Chuẩn 0.001s (từ cột Giây gốc).'
+          : (recoveredCuts > 0 || recoveredNotes > 0
+            ? `Đã tự khôi phục mốc 0.1s cho ${recoveredCuts} đoạn cắt & ${recoveredNotes} ghi chú từ file bản cũ.`
+            : 'Độ chính xác: Theo mốc thời gian trong file.');
+
+        const willReplaceCuts = finalCuts.length > 0 && state.scriptCuts.length > 0;
         const willReplaceNotes = importedNotes.length > 0 && state.notes.length > 0;
         if (willReplaceCuts || willReplaceNotes) {
           const parts = [];
           if (willReplaceCuts) parts.push(`${state.scriptCuts.length} đoạn cắt`);
           if (willReplaceNotes) parts.push(`${state.notes.length} ghi chú`);
+          const skippedTotal = skippedCuts + skippedNotes;
           const ok = window.confirm(
-            `Bạn đang có sẵn ${parts.join(' và ')} trên timeline.\n` +
-            `Nhập file "${file.name}" (${importedCuts.length} đoạn cắt, ${importedNotes.length} ghi chú) sẽ THAY THẾ phần đó.\n\n` +
-            `Hệ thống sẽ tự sao lưu trước khi nhập (có thể bấm Ctrl+Z để hoàn tác). Bạn có muốn tiếp tục?`
+            `File: "${file.name}"\n` +
+            `• Sẽ nạp: ${finalCuts.length} đoạn cắt (tổng ${fmtTime(totalCutDur, true)}) & ${importedNotes.length} ghi chú hậu kỳ` +
+            (skippedTotal > 0 ? `\n• Bỏ qua: ${skippedTotal} dòng không có mốc giờ` : '') +
+            `\n• ${precisionNote}\n\n` +
+            `Bạn đang có sẵn ${parts.join(' và ')} trên timeline — thao tác này sẽ THAY THẾ chúng (đã tự sao lưu & bấm Ctrl+Z để hoàn tác). Tiếp tục?`
           );
           if (!ok) return;
         }
@@ -3051,18 +3350,11 @@
         } catch (e) {}
 
         pushScriptHistory();
-        if (importedCuts.length) {
-          // Sort cleanly per scene
-          importedCuts.sort((a, b) => a.sceneKey.localeCompare(b.sceneKey) || a.start - b.start);
-          state.scriptCuts = importedCuts;
-        }
-        if (importedNotes.length) {
-          importedNotes.sort((a, b) => a.sceneKey.localeCompare(b.sceneKey) || a.start - b.start);
-          state.notes = importedNotes;
-        }
+        if (finalCuts.length) state.scriptCuts = finalCuts;
+        if (importedNotes.length) state.notes = importedNotes;
         saveLocal();
 
-        const firstItem = importedCuts[0] || importedNotes[0];
+        const firstItem = finalCuts[0] || importedNotes[0];
         if (firstItem && firstItem.sceneKey && firstItem.sceneKey !== state.activeSceneKey) {
           const scSel = document.getElementById('sceneSelect');
           if (scSel) scSel.value = firstItem.sceneKey;
@@ -3071,7 +3363,7 @@
           renderAll();
         }
 
-        if (importedCuts.length) {
+        if (finalCuts.length) {
           document.querySelector('[data-tab="script"]')?.click();
         } else {
           document.querySelector('[data-tab="notes"]')?.click();
@@ -3081,7 +3373,7 @@
         timelineAutoFollow = true;
         updateFollowButtonUI();
         scrollTimelineTo(firstStart * state.pxPerSec - 100);
-        showToast(`Đã nhập ${importedCuts.length} đoạn cắt & ${importedNotes.length} ghi chú từ ${file.name} (Ctrl+Z để hoàn tác).`);
+        showToast(`Đã nhập ${finalCuts.length} đoạn cắt (${fmtTime(totalCutDur, true)}) & ${importedNotes.length} ghi chú! ${recoveredCuts > 0 ? '(đã khôi phục 0.1s)' : ''}`);
       } catch (err) {
         console.error('Excel import failed:', err);
         showToast('Lỗi nhập Excel: ' + (err && err.message ? err.message : 'không đọc được file'));
