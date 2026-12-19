@@ -166,13 +166,24 @@
           <div id="playerShortcutHint" class="text-[10.5px] text-nle-muted hidden 2xl:block shrink-0 mr-1">Phím <span class="text-white font-mono">1 2 3</span> cắt · <span class="text-white font-mono">R</span> đồng bộ</div>
           <button id="btnOpenDriveModal" type="button" class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-nle-surface hover:bg-nle-hover border border-nle-border text-[#d4d4d4] transition text-[11px] font-medium" title="Cài đặt Link YouTube, nguồn phát &amp; Google Drive">
             <i data-lucide="settings" class="w-3 h-3 text-nle-muted"></i>
-            <span class="hidden md:inline">Cài đặt</span>
+            <span class="hidden lg:inline">Cài đặt</span>
           </button>
+          <span class="text-[#383838]">|</span>
+          <label for="projectImportInput" id="btnImportProject" class="cursor-pointer inline-flex items-center gap-1 px-2 py-0.5 rounded bg-violet-500/15 hover:bg-violet-500/30 border border-violet-500/40 text-violet-300 transition text-[11px] font-medium" title="Mở file dự án riêng của app (.vdb) — giữ nguyên 100% timeline &amp; cài đặt">
+            <i data-lucide="folder-open" class="w-3 h-3"></i>
+            <span class="hidden sm:inline">Mở .vdb</span>
+          </label>
+          <input id="projectImportInput" type="file" accept=".vdb,.json" class="hidden" />
+          <button id="btnExportProject" type="button" class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-violet-600 hover:bg-violet-500 text-white transition text-[11px] font-semibold" title="Lưu file dự án riêng (.vdb) siêu nhẹ, giữ nguyên 100% độ chính xác để gửi cho người khác">
+            <i data-lucide="save" class="w-3 h-3"></i>
+            <span class="hidden sm:inline">Lưu .vdb</span>
+          </button>
+          <span class="text-[#383838]">|</span>
           <label for="excelImportInput" id="btnImportExcel" class="cursor-pointer inline-flex items-center gap-1 px-2 py-0.5 rounded bg-nle-surface hover:bg-nle-hover border border-nle-border text-[#e6e6e6] transition text-[11px] font-medium" title="Nhập kịch bản từ file Excel (.xlsx, .xls, .csv) lên timeline">
             <i data-lucide="upload" class="w-3 h-3 text-nle-cyan"></i>
             <span class="hidden sm:inline">Nhập Excel</span>
           </label>
-          <input id="excelImportInput" type="file" accept=".xlsx,.xls,.csv" class="hidden" />
+          <input id="excelImportInput" type="file" accept=".xlsx,.xls,.csv,.vdb" class="hidden" />
           <button id="btnExportExcel" type="button" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded bg-nle-cyan hover:bg-[#00d8e0] text-[#0d1414] transition text-[11px] font-bold">
             <i data-lucide="download" class="w-3 h-3"></i>
             <span>Xuất Excel</span>
@@ -612,6 +623,22 @@
           <div>
             <label class="block text-[11px] font-semibold text-[#d4d4d4] mb-1">Google Drive API Key (để kéo Master JSON mới nhất)</label>
             <input id="driveApiKeyInput" type="text" value="AIzaSyC-J1Fexp_NrV4O4wk4bv1vyHcdLCBgkIQ" class="w-full px-3 py-1.5 rounded bg-nle-bg border border-nle-border font-mono text-xs text-nle-cyan focus:outline-none focus:border-nle-cyan" />
+          </div>
+        </div>
+
+        <div class="p-2.5 rounded-lg bg-violet-500/10 border border-violet-500/30 space-y-2">
+          <div class="text-[11px] text-violet-200 leading-relaxed">
+            <strong>File dự án riêng (<code>.vdb</code>):</strong> Xuất/nhập trực tiếp dữ liệu gốc của app (chuẩn 100%, không sai lệch giây, giữ nguyên tag màu, ghi chú &amp; bố cục 3/5 máy, dung lượng chỉ vài chục KB, không cần mạng). Khuyên dùng <code>.vdb</code> khi gửi qua lại giữa các máy; dùng <code>Excel</code> khi giao cho editor xem/in.
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="btnExportProjectModal" type="button" class="flex-1 py-1.5 px-3 rounded bg-violet-600 hover:bg-violet-500 text-white font-semibold text-[11.5px] transition inline-flex items-center justify-center gap-1.5">
+              <i data-lucide="save" class="w-3.5 h-3.5"></i>
+              <span>Lưu file dự án (.vdb)</span>
+            </button>
+            <label for="projectImportInput" class="cursor-pointer flex-1 py-1.5 px-3 rounded bg-nle-surface hover:bg-nle-hover border border-violet-500/40 text-violet-200 font-semibold text-[11.5px] transition inline-flex items-center justify-center gap-1.5">
+              <i data-lucide="folder-open" class="w-3.5 h-3.5 text-violet-300"></i>
+              <span>Mở file dự án (.vdb)</span>
+            </label>
           </div>
         </div>
 
@@ -3380,6 +3407,188 @@
       }
     }
 
+    // === NATIVE PROJECT FILE (.VDB) — 100% LOSSLESS APP FORMAT ===
+    function exportProjectFile() {
+      try {
+        const payload = {
+          format: 'vua-dau-best-project',
+          version: 1,
+          exportedAt: new Date().toISOString(),
+          data: {
+            scriptCuts: state.scriptCuts.map(c => ({
+              id: c.id,
+              sceneKey: c.sceneKey,
+              start: c.start,
+              end: c.end,
+              camId: c.camId,
+              note: c.note || ''
+            })),
+            notes: state.notes.map(n => ({
+              id: n.id,
+              sceneKey: n.sceneKey,
+              start: n.start,
+              end: n.end,
+              tags: healSplitTags(n.tags || ['SFX']),
+              text: n.text || ''
+            })),
+            viewCount: state.viewCount,
+            slots: state.slots.slice(0, MAX_SLOTS),
+            ytVideoIds: { ...state.ytVideoIds },
+            playbackMode: state.playbackMode === 'local_files' ? 'youtube_sync' : state.playbackMode,
+            stallLock: state.stallLock,
+            ytQuality: state.ytQuality
+          }
+        };
+        const now = new Date();
+        const pad = n => String(n).padStart(2, '0');
+        const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}`;
+        const fname = `Vua_Dau_Best_DuAn_${stamp}.vdb`;
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/octet-stream' });
+        triggerBlobDownload(blob, fname);
+        const kb = Math.max(1, Math.round(blob.size / 1024));
+        showToast(`Đã lưu ${fname} (${state.scriptCuts.length} đoạn cắt, ${state.notes.length} ghi chú · ${kb} KB)!`);
+      } catch (err) {
+        console.error('Project export failed:', err);
+        showToast('Lỗi lưu file dự án: ' + (err && err.message ? err.message : 'không xác định'));
+      }
+    }
+
+    async function importProjectFile(file) {
+      if (!file) return;
+      try {
+        const text = await file.text();
+        const parsed = JSON.parse(text);
+        let data = null;
+        let exportedAt = '';
+        if (parsed && parsed.format === 'vua-dau-best-project' && parsed.data && typeof parsed.data === 'object') {
+          data = parsed.data;
+          exportedAt = parsed.exportedAt ? new Date(parsed.exportedAt).toLocaleString('vi-VN') : '';
+        } else if (parsed && (Array.isArray(parsed.scriptCuts) || Array.isArray(parsed.notes))) {
+          // Also accept a raw vdb_studio_v5 snapshot export
+          data = parsed;
+        } else {
+          showToast('File không phải định dạng dự án .vdb của Vua Đầu Best.');
+          return;
+        }
+
+        const seenCutIds = new Set();
+        const nextCuts = Array.isArray(data.scriptCuts)
+          ? data.scriptCuts
+              .filter(c => c && typeof c.start === 'number' && typeof c.end === 'number' && c.end > c.start)
+              .map(c => {
+                let id = c.id || makeUid('cut');
+                if (seenCutIds.has(id)) id = makeUid('cut');
+                seenCutIds.add(id);
+                return {
+                  id,
+                  sceneKey: c.sceneKey || 'ALL',
+                  start: c.start,
+                  end: c.end,
+                  camId: CAM_BY_ID[c.camId] ? c.camId : resolveImportCameraId(c.camId) || 'may_toan',
+                  note: String(c.note || '')
+                };
+              })
+          : [];
+
+        const seenNoteIds = new Set();
+        const nextNotes = Array.isArray(data.notes)
+          ? data.notes
+              .filter(n => n && typeof n.start === 'number' && typeof n.end === 'number' && n.end > n.start)
+              .map(n => {
+                let id = n.id || makeUid('note');
+                if (seenNoteIds.has(id)) id = makeUid('note');
+                seenNoteIds.add(id);
+                return {
+                  id,
+                  sceneKey: n.sceneKey || 'ALL',
+                  start: n.start,
+                  end: n.end,
+                  tags: healSplitTags(Array.isArray(n.tags) && n.tags.length ? n.tags : ['SFX']),
+                  text: String(n.text || '')
+                };
+              })
+          : [];
+
+        const totalDur = nextCuts.reduce((acc, c) => acc + (c.end - c.start), 0);
+        const hasExisting = state.scriptCuts.length > 0 || state.notes.length > 0;
+        if (hasExisting) {
+          const ok = window.confirm(
+            `Mở file dự án "${file.name}"` + (exportedAt ? ` (lưu lúc ${exportedAt})` : '') + `:\n` +
+            `• ${nextCuts.length} đoạn cắt (tổng ${fmtTime(totalDur, true)}) & ${nextNotes.length} ghi chú hậu kỳ\n` +
+            `• Độ chính xác: 100% nguyên bản (không sai lệch).\n\n` +
+            `Bạn đang có ${state.scriptCuts.length} đoạn cắt & ${state.notes.length} ghi chú — mở file này sẽ THAY THẾ chúng (đã tự sao lưu & bấm Ctrl+Z để hoàn tác). Tiếp tục?`
+          );
+          if (!ok) return;
+        }
+
+        try {
+          const curRaw = localStorage.getItem('vdb_studio_v5');
+          if (curRaw) localStorage.setItem('vdb_studio_v5_before_import', curRaw);
+        } catch (e) {}
+
+        pushScriptHistory();
+        state.scriptCuts = nextCuts;
+        state.notes = nextNotes;
+
+        if (data.viewCount === 3 || data.viewCount === 5) state.viewCount = data.viewCount;
+        if (Array.isArray(data.slots) && data.slots.length >= 3) {
+          const valid = data.slots.filter(id => CAM_BY_ID[id]).slice(0, MAX_SLOTS);
+          for (const d of ['may_tien', 'may_toan', 'may_son', 'pocket_3', 'zve10']) {
+            if (valid.length >= MAX_SLOTS) break;
+            if (!valid.includes(d)) valid.push(d);
+          }
+          if (valid.length === MAX_SLOTS) state.slots = valid;
+        }
+        if (data.ytVideoIds && typeof data.ytVideoIds === 'object') {
+          const merged = { ...DEFAULT_YT_IDS };
+          for (const [k, v] of Object.entries(data.ytVideoIds)) {
+            const clean = typeof v === 'string' ? v.trim() : '';
+            if (clean && !DEPRECATED_YT_IDS.has(clean)) merged[k] = clean;
+          }
+          state.ytVideoIds = merged;
+        }
+        if (typeof data.stallLock === 'boolean') {
+          state.stallLock = data.stallLock;
+          const chk = document.getElementById('chkStallLock');
+          if (chk) chk.checked = state.stallLock;
+        }
+        if (data.ytQuality && YT_QUALITIES[data.ytQuality]) {
+          state.ytQuality = data.ytQuality;
+          const qSel = document.getElementById('qualitySelect');
+          if (qSel) qSel.value = state.ytQuality;
+        }
+        if (data.playbackMode && ['youtube_sync', 'drive_embed', 'offline'].includes(data.playbackMode)) {
+          state.playbackMode = data.playbackMode;
+        }
+
+        saveLocal();
+        rebuildTimelineCoordinates();
+        buildScenes();
+        initSlotSelectors();
+        applyMonitorLayout();
+        updateMuteButtons();
+
+        const firstItem = nextCuts[0] || nextNotes[0];
+        const targetScene = (firstItem && firstItem.sceneKey) ? firstItem.sceneKey : 'ALL';
+        const scSel = document.getElementById('sceneSelect');
+        if (scSel) scSel.value = targetScene;
+        selectScene(targetScene);
+        if (state.playbackMode === 'youtube_sync') ensureYouTubeApi();
+
+        document.getElementById('driveModal')?.classList.add('hidden');
+        document.querySelector('[data-tab="script"]')?.click();
+        if (firstItem) {
+          timelineAutoFollow = true;
+          updateFollowButtonUI();
+          scrollTimelineTo(firstItem.start * state.pxPerSec - 100);
+        }
+        showToast(`Đã mở dự án ${file.name}: ${nextCuts.length} đoạn cắt & ${nextNotes.length} ghi chú (chuẩn 100%)!`);
+      } catch (err) {
+        console.error('Project import failed:', err);
+        showToast('Lỗi mở file dự án .vdb: file bị hỏng hoặc không đúng định dạng.');
+      }
+    }
+
     // === EVENTS ===
     function bindEvents() {
       document.getElementById('sceneSelect').addEventListener('change', e => selectScene(e.target.value));
@@ -4406,7 +4615,14 @@
         if (!file) return;
         const reader = new FileReader();
         reader.onload = () => {
-          try { ingestMasterJson(JSON.parse(reader.result)); }
+          try {
+            const parsed = JSON.parse(reader.result);
+            if (parsed && (parsed.format === 'vua-dau-best-project' || (Array.isArray(parsed.scriptCuts) && !Array.isArray(parsed.clips)))) {
+              importProjectFile(file);
+            } else {
+              ingestMasterJson(parsed);
+            }
+          }
           catch (err) { showToast('File JSON không hợp lệ.'); }
         };
         reader.readAsText(file);
@@ -4458,11 +4674,24 @@
       });
 
       document.getElementById('btnExportExcel').addEventListener('click', exportExcelWorkbook);
+      document.getElementById('btnExportProject').addEventListener('click', exportProjectFile);
+      document.getElementById('btnExportProjectModal').addEventListener('click', exportProjectFile);
+      const projInp = document.getElementById('projectImportInput');
+      if (projInp) {
+        projInp.addEventListener('change', e => {
+          const file = e.target.files && e.target.files[0];
+          if (file) importProjectFile(file);
+          e.target.value = '';
+        });
+      }
       const excelInp = document.getElementById('excelImportInput');
       if (excelInp) {
         excelInp.addEventListener('change', e => {
           const file = e.target.files && e.target.files[0];
-          if (file) importExcelWorkbook(file);
+          if (file) {
+            if (/\.vdb$/i.test(file.name)) importProjectFile(file);
+            else importExcelWorkbook(file);
+          }
           e.target.value = '';
         });
       }
